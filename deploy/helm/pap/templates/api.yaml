@@ -27,6 +27,8 @@ spec:
       serviceAccountName: pap-api
       securityContext:
         runAsNonRoot: true
+        runAsUser: 999  # numeric: kubelet cannot verify a named USER (app) is non-root
+        runAsGroup: 999
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: api
