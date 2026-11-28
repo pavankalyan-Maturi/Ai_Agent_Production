@@ -6,6 +6,9 @@ metadata:
   name: pap-db-restore
   namespace: pap
 spec:
+  metadata:  # instance ServiceAccount needs the IRSA role too (see templates/postgres.yaml)
+    annotations:
+      eks.amazonaws.com/role-arn: ${PGBACKREST_ROLE_ARN}
   postgresVersion: 17
   dataSource:
     pgbackrest:

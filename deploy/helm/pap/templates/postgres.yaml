@@ -8,6 +8,12 @@ metadata:
   name: pap-db
   labels: {{- include "pap.labels" . | nindent 4 }}
 spec:
+  {{- with $pg.pgbackrest.serviceAccountAnnotations }}
+  # Cluster-wide metadata reaches the instance ServiceAccount too: stanza-create runs in the
+  # instance pod, and with only backups.pgbackrest.metadata it had no IRSA role (exit 31 on EKS).
+  metadata:
+    annotations: {{- toYaml . | nindent 6 }}
+  {{- end }}
   postgresVersion: {{ $pg.version }}
   users:
     - name: pap
