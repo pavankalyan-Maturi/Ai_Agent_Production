@@ -461,6 +461,8 @@ the WAN round trip), 100 users, 600 s.
 | pgBackRest restore drill (`restore_drill.json`) | marker found | `marker_found: 1`, `rto_seconds: 429` | PASS (RTO caveat) |
 | Teardown | nothing left billing | `terraform destroy` 34 resources; no `project=pap` leftovers; CLI + console checks empty | PASS |
 
+Raw files: `deploy/results/p8.3/` (Locust stats, history, failures; `restore_drill.json`).
+
 Notes and what did not go to plan:
 - CPU stayed ~120% of request at the 6-replica cap: 100 users saturate this sizing. p95 held
   under 400 ms, so capacity, not latency, is the limit; raise `maxReplicas` or node count next.
