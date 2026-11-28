@@ -444,3 +444,35 @@ Log notes (both harmless, checked in the raw logs):
   the torch AOT compile cache. vLLM fell back to a fresh compile; it only costs startup time.
 - `prefix+eagle3` ends with `EngineDeadError`: it happens after the last `200 OK`, during our
   `run_all.sh` kill (`shutdown ... mode=abort timeout=0s`). Bench errors = 0.
+
+## Phase 8.3: one-day AWS burst on EKS (ADR 014)
+
+Run by the user on 2026-11-28 (15:50-18:33 UTC, about 2.75 h billed). EKS 1.34 standard support,
+2x t3.large SPOT nodes in us-east-1, ALB ingress, Argo CD, KEDA, Chaos Mesh 2.7.3, Crunchy PGO
+5.8.2 with pgBackRest on S3 over IRSA. LLM = in-cluster mock (no paid model calls). Load =
+Locust 2.47.0 from the user's laptop in India over the internet to the ALB (so latency includes
+the WAN round trip), 100 users, 600 s.
+
+| Drill | Pass bar | Result | Verdict |
+|---|---|---|---|
+| KEDA scale-out (`scale_stats.csv`) | 2 -> >2 within ~2 min; back to 2 | 2 -> 4 -> 6 (max) ~1.5-2 min after load start; back to 2 ~5.5 min after load end | PASS |
+| Load at 6 replicas | (baseline) | 137,649 req, 0 failures, 230 req/s; p50 260 / p95 390 / p99 560 ms; cache hit 70% | baseline |
+| Pod-kill chaos under the same load (`chaos_stats.csv`) | failures < 1%, p95 < 2x baseline | 320 / 132,716 failed (0.24%; POST 0.72%), all ALB 502 (198) / 504 (122); p95 430 / p99 710 ms | PASS |
+| pgBackRest restore drill (`restore_drill.json`) | marker found | `marker_found: 1`, `rto_seconds: 429` | PASS (RTO caveat) |
+| Teardown | nothing left billing | `terraform destroy` 34 resources; no `project=pap` leftovers; CLI + console checks empty | PASS |
+
+Notes and what did not go to plan:
+- CPU stayed ~120% of request at the 6-replica cap: 100 users saturate this sizing. p95 held
+  under 400 ms, so capacity, not latency, is the limit; raise `maxReplicas` or node count next.
+- The chaos 502/504s are pods killed while the ALB still routes to them: the chart has no
+  `preStop` drain and default ALB deregistration delay. Fix candidate: preStop sleep + pod
+  readiness gate. NOT MEASURED after a fix.
+- RTO 429 s is inflated: ~5 min of restore retries failed (no IRSA role on the restore instance
+  SA) before the role was added by hand. The clean restore (pod run ~45 s + instance ready ~15 s)
+  is ~60 s, estimated from pod ages, not measured by the script. 10 GiB volume, near-empty DB:
+  a floor, not a production number.
+- Bugs found only on the real cluster, all fixed in PR #25: named `USER` vs `runAsNonRoot`,
+  `PAP_ENV=burst` failing Settings validation, Chaos Mesh webhook Forbidden under EKS access
+  entries, restore-drill race with PGO Job creation, IRSA annotation missing on PGO instance SAs.
+- AWS bill: PENDING (Cost Explorer had no data yet; user to add the next-day total). Estimate
+  ~$2-4 for the window above, UNVERIFIED.
