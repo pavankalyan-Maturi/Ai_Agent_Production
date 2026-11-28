@@ -4,7 +4,8 @@
 - On the user's EKS run, api + mock-llm pods hit CreateContainerConfigError: `runAsNonRoot` with
   the image's named `USER app`. Chart now sets `runAsUser/runAsGroup: 999` (the existing image's
   uid); Dockerfile pins `--uid 999`. Runbook: don't kubectl-patch under Argo selfHeal; ECR tags
-  are immutable. 1 test. Verified: tests/infra green. Pods Ready on EKS: UNVERIFIED until the user confirms.
+  are immutable. Also `PAP_ENV: burst` failed Settings validation (Literal) and
+  crashed the api; now `staging`. 2 tests. Verified: tests/infra green. Pods Ready on EKS: UNVERIFIED until the user confirms.
 
 ## Previous: P8.3 prep, AWS burst walkthrough + runbook fixes (nothing run on AWS)
 - `scripts/burst_preflight.sh` (free, read-only AWS calls): tool pins (terraform 1.13.x is
