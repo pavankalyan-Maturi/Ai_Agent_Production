@@ -1,6 +1,17 @@
 # Handoff
 
-## Latest: P8.3 prep, AWS burst walkthrough + runbook fixes (nothing run on AWS)
+## Latest: P8.3 live-run fix, pods failed runAsNonRoot (2026-11-28)
+- On the user's EKS run, api + mock-llm pods hit CreateContainerConfigError: `runAsNonRoot` with
+  the image's named `USER app`. Chart now sets `runAsUser/runAsGroup: 999` (the existing image's
+  uid); Dockerfile pins `--uid 999`. Runbook: don't kubectl-patch under Argo selfHeal; ECR tags
+  are immutable. Also `PAP_ENV: burst` failed Settings validation (Literal) and
+  crashed the api; now `staging`. 2 tests.
+- Later in the run: Chaos Mesh webhook Forbidden under EKS access entries (`dashboard.securityMode=false`
+  in burst_up.sh); restore drill raced PGO's Job creation (now polls); stanza-create exit 31 because
+  only the pgBackRest SAs had the IRSA role, so the role annotation moved to PostgresCluster
+  `spec.metadata` (instance SA too). That last fix is UNVERIFIED until the drill passes. Verified: tests/infra green. Pods Ready on EKS: UNVERIFIED until the user confirms.
+
+## Previous: P8.3 prep, AWS burst walkthrough + runbook fixes (nothing run on AWS)
 - `scripts/burst_preflight.sh` (free, read-only AWS calls): tool pins (terraform 1.13.x is
   required by `~> 1.13.0`), env vars, not-root, EKS version in standard support, EC2 vCPU quota
   >= 4, CRLF check. `burst_up.sh` runs it first; both scripts set `AWS_PAGER=""` (CLI v2 pager

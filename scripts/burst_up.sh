@@ -51,7 +51,8 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
 helm upgrade --install metrics-server metrics-server/metrics-server -n kube-system --version $METRICS_CHART --wait
 helm upgrade --install keda kedacore/keda -n keda --create-namespace --version $KEDA_CHART --wait
 helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace --version $CHAOS_CHART \
-  --set chaosDaemon.runtime=containerd --set chaosDaemon.socketPath=/run/containerd/containerd.sock --wait
+  --set chaosDaemon.runtime=containerd --set chaosDaemon.socketPath=/run/containerd/containerd.sock \
+  --set dashboard.securityMode=false --wait  # its RBAC webhook ignores EKS access entries (Forbidden on apply)
 helm upgrade --install pgo oci://registry.developers.crunchydata.com/crunchydata/pgo -n pgo --create-namespace \
   --version $PGO_CHART --wait
 helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace --version $ARGO_CHART --wait

@@ -53,6 +53,8 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
+        runAsUser: 999  # numeric: kubelet cannot verify a named USER (app) is non-root
+        runAsGroup: 999
         seccompProfile: {type: RuntimeDefault}
       volumes: [{name: tmp, emptyDir: {}}]
       containers:

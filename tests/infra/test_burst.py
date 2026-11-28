@@ -90,3 +90,25 @@ def test_preflight_fails_without_env_file(tmp_path: Path) -> None:
     )
     assert r.returncode == 1
     assert "$LOAD_JWT_SECRET unset" in r.stdout and "PREFLIGHT FAILED" in r.stdout
+
+
+def test_pods_from_our_image_run_as_numeric_uid() -> None:
+    # runAsNonRoot with a named USER fails with CreateContainerConfigError (seen on the EKS run).
+    docker = (ROOT / "Dockerfile").read_text()
+    assert "--uid 999" in docker
+    for t in ["api.yaml", "deps.yaml"]:
+        src = (ROOT / "deploy/helm/pap/templates" / t).read_text()
+        assert src.count("runAsNonRoot: true") == src.count("runAsUser: ")
+
+
+def test_chart_env_values_pass_settings_validation() -> None:
+    # PAP_ENV=burst crashed every api pod on the EKS run (Settings.env is a Literal).
+    import typing
+
+    import yaml
+
+    from apps.api.settings import Settings
+
+    env = yaml.safe_load((ROOT / "deploy/helm/pap/values.yaml").read_text())["api"]["env"]
+    allowed = typing.get_args(Settings.model_fields["env"].annotation)
+    assert env["PAP_ENV"] in allowed

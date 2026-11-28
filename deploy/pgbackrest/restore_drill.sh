@@ -25,8 +25,13 @@ kubectl -n "$NS" patch postgrescluster pap-db --type merge \
   -p '{"spec":{"backups":{"pgbackrest":{"manual":{"repoName":"repo1","options":["--type=full"]}}}}}'
 kubectl -n "$NS" annotate postgrescluster pap-db --overwrite \
   postgres-operator.crunchydata.com/pgbackrest-backup="$(date +%s)"
-kubectl -n "$NS" wait --for=condition=complete --timeout=20m \
-  job -l postgres-operator.crunchydata.com/pgbackrest-backup=manual
+# PGO creates the Job a few seconds after the annotation; `kubectl wait -l` fails at once on zero matches.
+sel=postgres-operator.crunchydata.com/pgbackrest-backup=manual
+for _ in $(seq 60); do
+  [ -n "$(kubectl -n "$NS" get job -l "$sel" -o name 2>/dev/null)" ] && break
+  sleep 5
+done
+kubectl -n "$NS" wait --for=condition=complete --timeout=20m job -l "$sel"
 
 echo "restore..."
 t0=$(date +%s)

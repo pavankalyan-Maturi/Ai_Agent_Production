@@ -94,10 +94,17 @@ curl -sf "http://$HOST/readyz"
 ```
 Evidence: `burst_up.log` tail, `kubectl get nodes,pods -A -o wide`.
 
+If pods sit in `CreateContainerConfigError`, `kubectl -n pap describe pod <name> | tail` says why.
+Do not `kubectl patch` a fix: Argo CD selfHeal reverts it within seconds. Fix the chart on a branch
+and point the app at it (`kubectl -n argocd patch application pap --type merge -p
+'{"spec":{"source":{"targetRevision":"<branch>"}}}'`), then back to `main` after the merge.
+ECR tags are IMMUTABLE: a rebuilt image needs a new `IMAGE_TAG` (e.g. append `-2`) in
+`~/pap-burst.env`, a push, and the new tag in the Argo app values.
+
 ## 4. KEDA scale-out under Locust
 ```bash
-# terminal 2 (source ~/pap-burst.env first): kubectl -n pap get hpa,scaledobject -w
-cd loadtest && uvx --from locust==2.47.0 --with pyjwt \
+# terminal 2 (source ~/pap-burst.env first): kubectl -n pap get hpa -w   # -w takes one resource type
+mkdir -p deploy/results && cd loadtest && uvx --from locust==2.47.0 --with pyjwt \
   locust -f locustfile.py --headless -u 100 -r 10 -t 600s -H "http://$HOST" --only-summary --csv ../deploy/results/scale
 ```
 Pass: replicas go 2 -> >2 within ~2 min of CPU > 60%, and back to 2 after load (5 min cooldown).
