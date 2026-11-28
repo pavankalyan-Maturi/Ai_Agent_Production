@@ -103,7 +103,7 @@ ECR tags are IMMUTABLE: a rebuilt image needs a new `IMAGE_TAG` (e.g. append `-2
 
 ## 4. KEDA scale-out under Locust
 ```bash
-# terminal 2 (source ~/pap-burst.env first): kubectl -n pap get hpa,scaledobject -w
+# terminal 2 (source ~/pap-burst.env first): kubectl -n pap get hpa -w   # -w takes one resource type
 mkdir -p deploy/results && cd loadtest && uvx --from locust==2.47.0 --with pyjwt \
   locust -f locustfile.py --headless -u 100 -r 10 -t 600s -H "http://$HOST" --only-summary --csv ../deploy/results/scale
 ```
