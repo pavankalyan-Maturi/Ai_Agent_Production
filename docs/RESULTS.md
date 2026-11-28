@@ -447,7 +447,7 @@ Log notes (both harmless, checked in the raw logs):
 
 ## Phase 8.3: one-day AWS burst on EKS (ADR 014)
 
-Run by the user on 2026-11-28 (15:50-18:33 UTC, about 2.75 h billed). EKS 1.34 standard support,
+Run by the user on 2026-11-28 (~15:45-18:33 UTC, about 3 h billed; start time estimated from the helm log). EKS 1.34 standard support,
 2x t3.large SPOT nodes in us-east-1, ALB ingress, Argo CD, KEDA, Chaos Mesh 2.7.3, Crunchy PGO
 5.8.2 with pgBackRest on S3 over IRSA. LLM = in-cluster mock (no paid model calls). Load =
 Locust 2.47.0 from the user's laptop in India over the internet to the ALB (so latency includes
