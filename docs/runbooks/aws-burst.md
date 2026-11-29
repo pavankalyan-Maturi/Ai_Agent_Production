@@ -24,7 +24,8 @@ gateways are not used (would add ~$1.10/day + data).
 
 New AWS accounts (Free plan) get up to $200 in credits, which should cover this run. If a Free
 plan account refuses a service (EKS, Budgets, Cost Explorer), upgrade to the Paid plan: the
-credits carry over. Which services the Free plan blocks: UNVERIFIED, check on the day.
+credits carry over. Seen on the 2026-11-28 run: the Free plan refuses the t3.large node group,
+so upgrade to Paid before step 3. Other Free-plan blocks: UNVERIFIED.
 
 ## Cost-guard checklist (all must be ticked before step 2)
 
@@ -76,6 +77,7 @@ Argo CD reads the chart from `REPO_URL` at `GIT_REVISION`; the repo is public, s
 terraform -chdir=deploy/terraform/eks init
 terraform -chdir=deploy/terraform/eks apply -target=aws_ecr_repository.api -target=aws_secretsmanager_secret.app
 ECR=$(terraform -chdir=deploy/terraform/eks output -raw ecr_repository_url)
+# repo name is pap-burst/pap-api (not pap-api): use "${ECR#*/}" for aws ecr --repository-name
 aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR%%/*}"
 docker build --platform linux/amd64 -t "$ECR:$IMAGE_TAG" . && docker push "$ECR:$IMAGE_TAG"  # nodes are x86_64
 aws secretsmanager put-secret-value --secret-id pap-burst/app --secret-string "$(python3 -c '

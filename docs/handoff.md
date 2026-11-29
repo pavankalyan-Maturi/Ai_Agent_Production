@@ -4,8 +4,8 @@
 - All drills passed on real EKS: KEDA 2->6->2, pod-kill 0.24% failures / p95 430 ms, restore
   `marker_found: 1` (RTO 429 s inflated by an IRSA retry gap, ~60 s clean). Teardown verified
   empty. Table in RESULTS "Phase 8.3"; raw Locust CSVs + drill JSON in `deploy/results/p8.3/`. Live-run fixes merged in PR #25.
-- Open: next-day AWS bill total (Cost Explorer had no data).
-  Follow-ups: preStop drain + ALB readiness gate (chaos 502s), maxReplicas/node sizing, RTO
+- AWS bill: $0.64 month-to-date as of 2026-11-29 (may lag ~24 h); in RESULTS "Phase 8.3".
+- Follow-ups: preStop drain + ALB readiness gate (chaos 502s), maxReplicas/node sizing, RTO
   re-measure on a clean run.
 
 ## Previous: P8.3 live-run fix, pods failed runAsNonRoot (2026-11-28)
