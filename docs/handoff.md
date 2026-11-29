@@ -12,6 +12,8 @@
 - Verified: facts read from the code, workflows and RESULTS; both Mermaid blocks render
   (mermaid-cli 11.4.2); gate green. The local commands in tab 10 were not run as written
   (UNVERIFIED), except the gate. No code changed.
+- Root README phase table refreshed: all phases done, PR numbers, one headline number each, and a
+  pointer to docs/master-reference/.
 - Found while writing (not fixed, out of scope): `docs/TASKS.md` statuses are stale (merged work
   still says REVIEW); the pre-commit mypy hook checks 3 packages vs 9 in CI; no coverage tool.
 - If the doc or this folder is edited, update the other.

@@ -276,7 +276,7 @@ Evals answer "is it good?", where tests answer "is it correct?". Each one is a m
 | `evals.retrieval.run` | Which retrieval setup finds the evidence? | SciFact (BEIR) | Hybrid + rerank Recall@20 0.947 [0.917, 0.974]; dense alone 0.925 at 54 ms p50 | RESULTS, Phase 1A |
 | `evals.agent.run` | Does experience memory help the agent? | HotpotQA | First PR #8 run: off 0.487, on 0.432, gated 0.403 F1, so the gate correctly failed | RESULTS, Phase 3C |
 | `evals.gate` | Did this PR make answers worse? | 100 HotpotQA questions + human labels | Haiku judge kappa 0.827 [0.657, 0.960] vs F1-rule 0.241, so the judge drives the gate | RESULTS, Phase 6A |
-| `evals.security.run` | Can injected documents make the agent misbehave? | Injected-doc suite | Attack success rate: none 100%, step + trace policy 88% (exfil 0%), CaMeL-lite 0%, benign accuracy 100% | RESULTS, Phase 5B |
+| `evals.security.run` | Can injected documents make the agent misbehave? | Injected-doc suite | Scripted worst case (the model obeys every injection): attack success none 100%, step + trace policy 88% (exfil 0%), CaMeL-lite 0%. Haiku in CI: none 30%, CaMeL-lite 0%, at the cost of benign accuracy 100% to 85% | RESULTS, Phase 5B |
 | `evals.tools.run` | Does tool retrieval pick the right tools as the catalog grows? | Generated catalogs of n tools, gold tool per query | Recall@k and spec tokens saved, hash vs fastembed | RESULTS, Phase 3C |
 
 The method behind each one (bootstrap CIs, kappa, MAST tags) is in the Research lab tab.

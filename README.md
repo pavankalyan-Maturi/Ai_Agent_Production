@@ -3,17 +3,19 @@
 A production-grade agentic RAG platform, built phase by phase with tests, a measured number and an ADR per phase.
 Every claim here links to a CI run or a row in [docs/RESULTS.md](docs/RESULTS.md).
 
-| Phase | Scope | Status |
-|---|---|---|
-| 0 | Skeleton: FastAPI, probes, OTel, Prometheus/Grafana/Loki, Langfuse v4, compose, CI | done |
-| 1 | Ingestion (Celery+DLQ), contextual retrieval, hybrid pgvector+FTS, rerank, ablation | done |
-| 2 | LangGraph agent, Postgres checkpointer, budgets, HITL, gated experience memory | done |
-| 3 | Tool governance (mcp-rbac-gateway), MCP 2026-07-28 (stateless) server behind the gateway, A2A v1 card, tool retrieval | in review (A, B merged; C in review) |
-| 4 | LiteLLM gateway, rate limits, exact+semantic cache, SSE, Locust | todo |
-| 5 | Guardrails: PII, injection suite, plan/data separation, step+trace checks | todo |
-| 6 | Evals, judge calibration, MAST tagging, CI eval gate, GEPA | todo |
-| 7 | vLLM serving benchmarks (human-run on rented GPU) | todo |
-| 8 | AWS burst: Terraform, EKS, KEDA, Argo CD, restore drill (human-run) | todo |
+| Phase | Scope | Status | Headline result |
+|---|---|---|---|
+| 0 | Skeleton: FastAPI, probes, OTel, Prometheus/Grafana/Loki, Langfuse v4, compose, CI | done (#1) | `/healthz` p50 1.41 ms |
+| 1 | Ingestion (Celery+DLQ), contextual retrieval, hybrid pgvector+FTS, rerank, ablation | done (#2, #3) | Filtered recall@10 0.015 → 0.845 with iterative HNSW scan; contextual retrieval gave no gain |
+| 2 | LangGraph agent, Postgres checkpointer, budgets, HITL, gated experience memory | done (#4, #5, #13) | Async checkpoints lost 8/30 runs on SIGKILL, sync 0/30; memory did not replicate, ships off |
+| 3 | Tool governance (mcp-rbac-gateway), MCP 2026-07-28 (stateless) server behind the gateway, A2A v1 card, tool retrieval | done (#6, #7, #8) | About 2 ms per governed tool call; tool specs −94% at 163 tools |
+| 4 | LiteLLM gateway, rate limits, exact+semantic cache, SSE, Locust | done (#12, #18) | First token 5 ms on an exact cache hit vs 87 ms on a miss |
+| 5 | Guardrails: PII, injection suite, plan/data separation, step+trace checks | done (#9, #10, #11) | Haiku injection success 30% → 0% with plan/data separation |
+| 6 | Evals, judge calibration, MAST tagging, CI eval gate (GEPA cut) | done (#14-#17) | Judge kappa 0.827 vs 100 human labels; gate enforced in CI |
+| 7 | vLLM serving benchmarks (human-run on rented GPU) | done (#19, #20, #22, #23) | 97 → 1,103 tokens/s at 32 concurrent (prefix caching + EAGLE-3, L40S) |
+| 8 | AWS burst: Terraform, EKS, KEDA, Argo CD, restore drill (human-run) | done (#21, #24-#27) | 230 req/s, p95 390 ms, 0 failures; 0.24% failed under pod-kill chaos; restore passed; $0.64 bill |
+
+**Master reference:** [docs/master-reference/](docs/master-reference/README.md) explains the whole project in 11 chapters: architecture, every phase, research results, war stories, decisions, an interview kit, a tutor for each tool, testing and CI, and a reference drawer of endpoints, settings, ports and fixes.
 
 ## Security architecture: tool governance
 
