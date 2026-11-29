@@ -1,6 +1,18 @@
 # Handoff
 
-## Latest: P8.3 done, AWS burst ran on EKS (2026-11-28)
+## Latest: master reference for interviews, docs only (2026-11-29)
+- `docs/master-reference/` (README + 8 chapters, about 30k words) is the markdown copy of the
+  Claude Doc https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz: pitches and numbers, architecture
+  diagrams, every phase with code, a research lab (17 techniques, replicated or not), war stories,
+  ADRs condensed with pins, and an interview kit (57 Q&As, design playbook, capacity math,
+  failure modes, cost and honesty ledgers).
+- Sources: RESULTS, ADRs 001-014, SPEC, TASKS, COSTS, runbooks, commit messages, code. Code blocks
+  are copied from the repo (some trimmed). Paper claims are summarised, not re-checked against the
+  papers. Interview answers and capacity math are labelled synthesis / ESTIMATE.
+- Mermaid blocks validated with mermaid-cli 11.4.2. No code changed.
+- If the doc or this folder is edited, update the other.
+
+## Previous: P8.3 done, AWS burst ran on EKS (2026-11-28)
 - All drills passed on real EKS: KEDA 2->6->2, pod-kill 0.24% failures / p95 430 ms, restore
   `marker_found: 1` (RTO 429 s inflated by an IRSA retry gap, ~60 s clean). Teardown verified
   empty. Table in RESULTS "Phase 8.3"; raw Locust CSVs + drill JSON in `deploy/results/p8.3/`. Live-run fixes merged in PR #25.
