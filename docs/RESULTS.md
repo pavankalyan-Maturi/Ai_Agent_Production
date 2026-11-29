@@ -476,5 +476,5 @@ Notes and what did not go to plan:
 - Bugs found only on the real cluster, all fixed in PR #25: named `USER` vs `runAsNonRoot`,
   `PAP_ENV=burst` failing Settings validation, Chaos Mesh webhook Forbidden under EKS access
   entries, restore-drill race with PGO Job creation, IRSA annotation missing on PGO instance SAs.
-- AWS bill: PENDING (Cost Explorer had no data yet; user to add the next-day total). Estimate
-  ~$2-4 for the window above, UNVERIFIED.
+- AWS bill: $0.64 month-to-date as of 2026-11-29 (Billing console; EKS, EC2, ELB, VPC, S3, other;
+  October $0.00), may lag up to ~24 h. Below the ~$2-4 pre-run estimate.
