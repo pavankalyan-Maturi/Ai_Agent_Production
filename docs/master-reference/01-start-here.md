@@ -12,6 +12,7 @@
 | War stories | Every real incident as symptom, root cause, fix, lesson | Behavioural rounds, "tell me about a hard bug" |
 | Decisions and versions | ADR 001-014 condensed with alternatives and tradeoffs, every pinned version, what was cut | "Why X and not Y?" |
 | Interview kit | Defense Q&A, system-design playbook, capacity math, failure modes, scaling, what I would change, cost and honesty ledgers, glossary, source index | Drill it; it is the rehearsal script |
+| Tech stack tutor | Every tool in the stack, 36 cards: what it is, key ideas, a code template, how we used it, why, results, gotchas, an exercise | When you want to learn or brush up a tool, or are asked "how does X work?" |
 
 **Reading order before an interview:** the pitch and the numbers below, then the Architecture diagrams, then the Interview kit questions, then two or three War stories you can tell in under two minutes each.
 

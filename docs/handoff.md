@@ -1,6 +1,19 @@
 # Handoff
 
-## Latest: master reference for interviews, docs only (2026-11-29)
+## Latest: tech stack tutor tab, docs only (2026-11-29)
+- New `docs/master-reference/09-tech-stack.md`, also tab 9 "Tech stack tutor" of the Claude Doc
+  https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz. 36 cards in 12 layers (uv to PGO), each with what
+  it is, key ideas, a code template, how we used it (file:line), why, results, gotchas and an exercise;
+  plus a stack map, learning order, one request end to end, cheat sheet, self-test and doc pointers.
+  README row added.
+- Templates marked (repo) are copied or trimmed from code that runs in CI; (sketch) ones follow the
+  same APIs but were not run as written (UNVERIFIED). Versions from `uv.lock`, compose and SPEC pins.
+  Claude API thinking/effort notes per model come from the API docs on 2026-11-29, not measured here.
+- Verified: both Mermaid blocks render (mermaid-cli 11.4.2); Python blocks ruff-formatted (diff was
+  line wrapping only); gate green. Exercises in the cards were not run. No code changed.
+- If the doc or this folder is edited, update the other.
+
+## Previous: master reference for interviews, docs only (2026-11-29)
 - `docs/master-reference/` (README + 8 chapters, about 30k words) is the markdown copy of the
   Claude Doc https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz: pitches and numbers, architecture
   diagrams, every phase with code, a research lab (17 techniques, replicated or not), war stories,
