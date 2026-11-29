@@ -1,6 +1,22 @@
 # Handoff
 
-## Latest: tech stack tutor tab, docs only (2026-11-29)
+## Latest: testing and reference tabs, docs only (2026-11-30)
+- New `docs/master-reference/10-testing-and-ci.md` and `11-reference-drawer.md`, also tabs 10
+  "Testing and CI" and 11 "Reference drawer" of the Claude Doc
+  https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz. README and Start here rows added.
+- Tab 10: nine testing layers, the PR check flow, one card per workflow (triggers, jobs, commands,
+  secrets, timeouts, caches, caps), what each test folder proves, fakes, local commands, eval and
+  benchmark headlines from RESULTS, what is not tested. Tab 11: endpoints, scopes, status codes,
+  settings, env and secrets, ports and profiles, tables, metrics and spans, LLM routes, datasets and
+  caches, repo map, scripts, configs, docs map, PR history, house rules, troubleshooting, housekeeping.
+- Verified: facts read from the code, workflows and RESULTS; both Mermaid blocks render
+  (mermaid-cli 11.4.2); gate green. The local commands in tab 10 were not run as written
+  (UNVERIFIED), except the gate. No code changed.
+- Found while writing (not fixed, out of scope): `docs/TASKS.md` statuses are stale (merged work
+  still says REVIEW); the pre-commit mypy hook checks 3 packages vs 9 in CI; no coverage tool.
+- If the doc or this folder is edited, update the other.
+
+## Previous: tech stack tutor tab, docs only (2026-11-29)
 - New `docs/master-reference/09-tech-stack.md`, also tab 9 "Tech stack tutor" of the Claude Doc
   https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz. 36 cards in 12 layers (uv to PGO), each with what
   it is, key ideas, a code template, how we used it (file:line), why, results, gotchas and an exercise;
