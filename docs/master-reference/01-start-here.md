@@ -13,6 +13,8 @@
 | Decisions and versions | ADR 001-014 condensed with alternatives and tradeoffs, every pinned version, what was cut | "Why X and not Y?" |
 | Interview kit | Defense Q&A, system-design playbook, capacity math, failure modes, scaling, what I would change, cost and honesty ledgers, glossary, source index | Drill it; it is the rehearsal script |
 | Tech stack tutor | Every tool in the stack, 36 cards: what it is, key ideas, a code template, how we used it, why, results, gotchas, an exercise | When you want to learn or brush up a tool, or are asked "how does X work?" |
+| Testing and CI | The testing layers, how a PR gets checked, every workflow, what each test proves, how to run each check, what is not tested | When asked "how did you test it?" or a check goes red |
+| Reference drawer | Endpoints, scopes, status codes, settings, ports, tables, metrics, model routes, data, repo map, PR history, house rules, troubleshooting | When you need one small fact fast |
 
 **Reading order before an interview:** the pitch and the numbers below, then the Architecture diagrams, then the Interview kit questions, then two or three War stories you can tell in under two minutes each.
 
