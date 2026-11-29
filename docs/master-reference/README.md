@@ -1,6 +1,6 @@
 # prod-agent-platform master reference
 
-Everything built in prod-agent-platform from Phase 0 to Phase 8: the architecture, every phase with its code and templates, each research technique and whether it replicated, the debugging stories, the decisions, and an interview kit. Every number comes from `docs/RESULTS.md` or a CI run; anything that never ran says NOT MEASURED or UNVERIFIED.
+Everything built in prod-agent-platform from Phase 0 to Phase 8: the architecture, every phase with its code and templates, each research technique and whether it replicated, the debugging stories, the decisions, an interview kit, and a tutor for every tool in the stack. Every number comes from `docs/RESULTS.md` or a CI run; anything that never ran says NOT MEASURED or UNVERIFIED.
 
 This folder is the markdown copy of the Claude Doc (https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz), written on 2026-11-29 at main `0d6328e` (after PR #27). Each file below is one tab of the doc; "tab" in the text means one of these files. Mermaid diagrams render on GitHub.
 
@@ -14,5 +14,6 @@ This folder is the markdown copy of the Claude Doc (https://claude.ai/artifact/F
 | [06-war-stories.md](06-war-stories.md) | Six stories to tell in a behavioural round, a catalogue of incidents by phase, twelve AWS burst problems, recurring patterns |
 | [07-decisions.md](07-decisions.md) | ADR 001 to 014 condensed with alternatives and reversal conditions, every pin, pin changes, what was cut or challenged |
 | [08-interview-kit.md](08-interview-kit.md) | 57 defense questions with answers, a system-design playbook with practice prompts, capacity math, failure modes, 10x and 100x, what I would change, cost and honesty ledgers, glossary, source index |
+| [09-tech-stack.md](09-tech-stack.md) | Tech stack tutor: every tool in the project (36 cards in 12 layers) with what it is, key ideas, a code template, how we used it, why, results, gotchas and an exercise; a stack map, learning order, one request end to end, cheat sheet and self-test |
 
 The doc and this folder hold the same text. If you edit one, update the other.
