@@ -1,5 +1,21 @@
 # Handoff
 
+## Latest: input-to-output flows chapter + README rewrite, docs only (2026-11-30)
+- New `docs/master-reference/12-input-to-output-flows.md`: the 30-second "what does it do" answer,
+  the "is it just assembled pieces?" answer, the data that was vectorized (SciFact 1,500 abstracts,
+  HotpotQA 991 paragraphs, 40 injected docs, 163 synthetic tools; FiQA/MuSiQue in SPEC but unused),
+  every input, and 12 flows (F1 ingest ... F12 AWS) with 10 Mermaid diagrams and the phase behind each, plus a say-it-aloud paragraph per flow naming the real tech at each hop.
+  Same content as the artifact https://claude.ai/artifact/X7BQU3KkPvFJMe7bUxtR4o.
+- Root README rewritten to lead with the problem, inputs/data and main flow; phase table, governance,
+  MCP, A2A and run sections kept. Master-reference index lists chapter 12.
+- Gaps stated in the docs (not fixed): ingestion takes UTF-8 text only (no PDF parsing);
+  `/v1/chat/stream` does not retrieve (RAG answers come from the agent and MCP search); no public
+  endpoint starts an `operator` run (A2A pins `researcher`), so HITL approval runs in-process only.
+- Verified: facts read from code, ADRs and RESULTS; all 10 diagrams render (mermaid 10.9.1, headless
+  Chromium); no horizontal scroll at 390 px; gate green. No code changed. Product framing lines are
+  marked (synthesis).
+- Not yet added as a tab of the Claude Doc master reference; do that if the user wants both in sync.
+
 ## Latest: testing and reference tabs, docs only (2026-11-30)
 - New `docs/master-reference/10-testing-and-ci.md` and `11-reference-drawer.md`, also tabs 10
   "Testing and CI" and 11 "Reference drawer" of the Claude Doc
