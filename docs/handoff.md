@@ -4,7 +4,7 @@
 - New `docs/master-reference/12-input-to-output-flows.md`: the 30-second "what does it do" answer,
   the "is it just assembled pieces?" answer, the data that was vectorized (SciFact 1,500 abstracts,
   HotpotQA 991 paragraphs, 40 injected docs, 163 synthetic tools; FiQA/MuSiQue in SPEC but unused),
-  every input, and 12 flows (F1 ingest ... F12 AWS) with 10 Mermaid diagrams and the phase behind each.
+  every input, and 12 flows (F1 ingest ... F12 AWS) with 10 Mermaid diagrams and the phase behind each, plus a say-it-aloud paragraph per flow naming the real tech at each hop.
   Same content as the artifact https://claude.ai/artifact/X7BQU3KkPvFJMe7bUxtR4o.
 - Root README rewritten to lead with the problem, inputs/data and main flow; phase table, governance,
   MCP, A2A and run sections kept. Master-reference index lists chapter 12.
