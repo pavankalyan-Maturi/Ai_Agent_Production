@@ -1,7 +1,49 @@
 # prod-agent-platform
 
-A production-grade agentic RAG platform, built phase by phase with tests, a measured number and an ADR per phase.
-Every claim here links to a CI run or a row in [docs/RESULTS.md](docs/RESULTS.md).
+A multi-tenant backend for putting an AI agent over a company's own documents, safely and measurably. Each tenant ingests its documents; users and other agents ask questions; a LangGraph agent searches that tenant's data through governed tools and answers with citations, pausing for a human before any side effect. Every phase ended with tests, a measured number and an ADR, and every number links to a row in [docs/RESULTS.md](docs/RESULTS.md).
+
+## The problem it solves
+
+A "chat with a PDF" demo is one user, one document and one retrieve-then-generate call. Running that for many customers breaks in predictable places, and this repo builds and measures a fix for each:
+
+| Production problem | What the platform does | Measured |
+|---|---|---|
+| Tenants must never see each other's data, and small tenants get poor recall on a shared vector index | Tenant id from the verified JWT in every query, cache key, checkpoint and audit row; pgvector iterative HNSW scans | Filtered recall@10 0.015 → 0.845 |
+| Retrieved documents can carry instructions that hijack the agent | Output scanning, spotlighting, CaMeL-style plan/data separation, taint policy | Haiku attack success 30% → 0% |
+| Tools with side effects need permissions and a human | Every tool call through [mcp-rbac-gateway](https://github.com/pavankalyan-Maturi/mcp-rbac-gateway); durable approval pauses | ≈2 ms per governed call |
+| Agent runs crash mid-way | Postgres checkpoint after every step | 0/30 runs lost on SIGKILL (async: 8/30) |
+| Cost and latency | Per-tenant rate limits, exact + semantic cache, LiteLLM aliases over Claude, self-hosted vLLM or a mock | First token 5 ms on a cache hit; vLLM 97 → 1,103 tok/s |
+| A prompt change silently makes answers worse | CI eval gate with a calibrated judge and a paired bootstrap | Judge kappa 0.827 vs 100 human labels |
+
+## Inputs and data
+
+| Input | Entry point | Output |
+|---|---|---|
+| A UTF-8 text document in S3 | `POST /v1/ingest` (scope `pap:ingest`) | Chunks in Postgres (pgvector + full-text), or the DLQ |
+| A question from another agent | `POST /a2a/v1` (A2A 1.0, signed card) | A cited answer from the agent |
+| An MCP tool call (`search`, `fetch_doc`) | MCP 2026-07-28 via the RBAC gateway `:8002` | Tenant-only search results |
+| Chat messages | `POST /v1/chat/stream` (SSE) | Streamed tokens, cached answer or 429 (a cached LLM proxy; it does not retrieve) |
+| A pull request | GitHub Actions eval jobs | Merge allowed or blocked |
+
+There is no proprietary corpus: the platform is data-agnostic and was measured on public slices so the numbers reproduce. BEIR SciFact (1,500 abstracts, 200 queries) for retrieval; HotpotQA (100 questions, 991 paragraphs) for agent quality and the CI gate; 40 injected documents for security; a 163-tool synthetic catalog for tool retrieval. Embeddings are `BAAI/bge-small-en-v1.5` (384-d). PDFs and other binary formats are not parsed today.
+
+## The main flow
+
+```
+document ─► S3 ─► /v1/ingest ─► ledger ─► RabbitMQ ─► Celery: chunk, embed ─► Postgres (pgvector + FTS, per tenant)
+
+question ─► A2A / JWT (tenant, role) ─► LangGraph planner ─► LiteLLM ─► Claude | vLLM | mock
+                                            │
+                                            ├─► taint policy ─► mcp-rbac-gateway ─► search: HNSW + FTS ─► RRF ─► chunks
+                                            │      (tool output scanned, redacted, wrapped as untrusted data)
+                                            ├─► checkpoint every step (Postgres)
+                                            └─► grounded-citation check ─► PII redaction ─► answer
+every hop ─► OpenTelemetry ─► Langfuse / Prometheus / Grafana / Loki (no prompt content)
+```
+
+All twelve flows (ingest, retrieve, agent question, tool denial and human approval, poisoned document, chat with cache, MCP client, model fallback, crash resume, eval gate, telemetry, AWS deploy), each with a diagram and the phase that built it, are in [docs/master-reference/12-input-to-output-flows.md](docs/master-reference/12-input-to-output-flows.md).
+
+## Phases and headline results
 
 | Phase | Scope | Status | Headline result |
 |---|---|---|---|
@@ -15,7 +57,9 @@ Every claim here links to a CI run or a row in [docs/RESULTS.md](docs/RESULTS.md
 | 7 | vLLM serving benchmarks (human-run on rented GPU) | done (#19, #20, #22, #23) | 97 → 1,103 tokens/s at 32 concurrent (prefix caching + EAGLE-3, L40S) |
 | 8 | AWS burst: Terraform, EKS, KEDA, Argo CD, restore drill (human-run) | done (#21, #24-#27) | 230 req/s, p95 390 ms, 0 failures; 0.24% failed under pod-kill chaos; restore passed; $0.64 bill |
 
-**Master reference:** [docs/master-reference/](docs/master-reference/README.md) explains the whole project in 11 chapters: architecture, every phase, research results, war stories, decisions, an interview kit, a tutor for each tool, testing and CI, and a reference drawer of endpoints, settings, ports and fixes.
+Two research techniques did not replicate on this data and ship off by default: contextual retrieval (no gain on SciFact) and ReasoningBank-style experience memory (HotpotQA F1 0.501 → 0.401 gated).
+
+**Master reference:** [docs/master-reference/](docs/master-reference/README.md) explains the whole project in 12 chapters: architecture, every phase, research results, war stories, decisions, an interview kit, a tutor for each tool, testing and CI, a reference drawer, and the input-to-output flows.
 
 ## Security architecture: tool governance
 
