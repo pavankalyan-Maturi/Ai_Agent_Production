@@ -54,6 +54,8 @@ jobs:
           --questions 100 --arms off --no-gate --max-usd ${{ inputs.max_usd || '0.25' }}
       - name: Gate (trajectory, MAST, judge + kappa, paired bootstrap, cost cap)
         run: uv run python -m evals.gate --judge --max-usd 0.05 && cat results/gate/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Online signals vs human labels (report-only, ADR 015)
+        run: uv run python -m evals.online.calibrate --max-usd 0.10 && cat results/gate/online.md >> "$GITHUB_STEP_SUMMARY"
       - name: Print per-question baseline candidate (committed after sign-off)
         if: always()
         run: test -f results/gate/baseline_candidate.json && cat results/gate/baseline_candidate.json || true

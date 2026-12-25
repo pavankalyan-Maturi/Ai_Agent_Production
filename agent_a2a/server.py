@@ -27,6 +27,7 @@ from a2a.server.routes import (
 from a2a.server.tasks import InMemoryTaskStore, TaskStore, TaskUpdater
 from a2a.types import AgentCard
 from fastapi import FastAPI
+from opentelemetry.trace import StatusCode
 from starlette.authentication import (
     AuthCredentials,
     AuthenticationBackend,
@@ -37,7 +38,9 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, Response
 
+from agent.quality import QualityMonitor
 from agent.runner import DURABILITY, run_config
+from agent.telemetry import TENANT, ga, tracer
 from agent_a2a.card import JWKS_PATH, RPC_PATH, SCOPE
 from mcp_server.auth import JwtVerifier
 
@@ -88,8 +91,8 @@ def _auth_error(conn: HTTPConnection, exc: Exception) -> Response:
 class GraphExecutor(AgentExecutor):
     """Runs one agent graph invocation per A2A task."""
 
-    def __init__(self, graph: Any) -> None:
-        self.graph = graph
+    def __init__(self, graph: Any, quality: QualityMonitor | None = None) -> None:
+        self.graph, self.quality = graph, quality
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         user = context.call_context.user
@@ -102,12 +105,26 @@ class GraphExecutor(AgentExecutor):
         updater = TaskUpdater(event_queue, task.id, task.context_id)
         await updater.start_work()
         question = context.get_user_input()
-        cfg = run_config(tenant, f"a2a-{task.id}")
-        out = await self.graph.ainvoke(
-            {"tenant_id": tenant, "role": ROLE, "question": question},
-            cfg,
-            durability=DURABILITY,
-        )
+        run_id = f"a2a-{task.id}"
+        # One root span per run, so its chat, tool and evaluation spans share a trace.
+        # Exceptions are recorded by type only: their text can echo the question.
+        with tracer().start_as_current_span(
+            "invoke_agent", record_exception=False, set_status_on_exception=False
+        ) as span:
+            span.set_attribute(ga.GEN_AI_OPERATION_NAME, "invoke_agent")
+            span.set_attribute(TENANT, tenant)
+            try:
+                out = await self.graph.ainvoke(
+                    {"tenant_id": tenant, "role": ROLE, "question": question},
+                    run_config(tenant, run_id),
+                    durability=DURABILITY,
+                )
+            except Exception as e:
+                span.set_attribute("error.type", type(e).__name__)
+                span.set_status(StatusCode.ERROR)
+                raise
+            if self.quality is not None and "__interrupt__" not in out:
+                self.quality.observe(run_id, out, span)
         if "__interrupt__" in out:  # cannot happen for the read-only role; fail closed
             await updater.failed(updater.new_agent_message([new_text_part("needs approval")]))
             return
@@ -130,10 +147,11 @@ def build_a2a_app(
     verifier: JwtVerifier,
     *,
     task_store: TaskStore | None = None,
+    quality: QualityMonitor | None = None,
 ) -> FastAPI:
     app = FastAPI(title="pap A2A")
     handler = DefaultRequestHandler(
-        agent_executor=GraphExecutor(graph),
+        agent_executor=GraphExecutor(graph, quality),
         task_store=task_store or InMemoryTaskStore(),
         agent_card=card,
     )

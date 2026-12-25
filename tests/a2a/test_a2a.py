@@ -19,6 +19,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent.governance import Governance
 from agent.graph import build_graph
 from agent.model import ScriptedModel
+from agent.quality import QualityMonitor
 from agent_a2a.card import JWKS_PATH, RPC_PATH, build_card, jwks, sign_card, verifier_from_jwks
 from agent_a2a.server import build_a2a_app
 from mcp_server.auth import JwtVerifier
@@ -148,6 +149,22 @@ def test_send_message_runs_the_agent_as_the_tokens_tenant(setup: Any) -> None:
     assert [(r.agent_id, r.tool, r.decision.value) for r in rows] == [
         ("researcher", "search", "allowed")
     ]
+
+
+def test_finished_run_is_scored_with_the_tokens_tenant(signer: ec.EllipticCurvePrivateKey) -> None:
+    seen: list[tuple[str, str]] = []
+
+    class Spy(QualityMonitor):
+        def observe(self, run_id: str, state: Any, span: Any) -> None:
+            seen.append((run_id[:4], state["tenant_id"]))
+
+    model = ScriptedModel(plan_policy([("search", {"query": "x"}), "300 C [d1]"]))
+    graph = build_graph(model, [FakeTool("search").tool], checkpointer=InMemorySaver())
+    card = sign_card(build_card(BASE, "0.3.0"), signer, "k1", JKU)
+    verifier = JwtVerifier(KEY, issuer=ISS, audience=AUD)
+    app = build_a2a_app(graph, card, jwks(signer, "k1"), verifier, quality=Spy())
+    asyncio.run(ask(app, a2a_token("acme"), "how hot?"))
+    assert seen == [("a2a-", "acme")]
 
 
 def test_tasks_are_isolated_per_tenant(setup: Any) -> None:
