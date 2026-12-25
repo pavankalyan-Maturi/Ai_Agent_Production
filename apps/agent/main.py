@@ -139,13 +139,15 @@ def create_app(
         await asyncio.to_thread(store.migrate)
         await asyncio.to_thread(embedder.embed_query, "warm up")  # not on the first question
         await tasks.migrate()
+        await tasks.engine.dispose()  # no socket stays open past startup (ADR 017)
         async with postgres_checkpointer(dsn, max_size=8) as saver:
-            purger = asyncio.create_task(purge())
+            purger = asyncio.create_task(purge()) if s.agent_task_retention_days else None
             yield
             # uvicorn has already waited for open requests, so every finished run is queued.
-            purger.cancel()
-            with suppress(asyncio.CancelledError):
-                await purger
+            if purger is not None:
+                purger.cancel()
+                with suppress(asyncio.CancelledError):
+                    await purger
             await asyncio.to_thread(quality.close)
         governance.close()
         await tasks.engine.dispose()

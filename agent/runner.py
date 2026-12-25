@@ -21,27 +21,34 @@ DURABILITY: Literal["sync"] = "sync"
 @asynccontextmanager
 async def postgres_checkpointer(dsn: str, max_size: int = 4) -> AsyncIterator[AsyncPostgresSaver]:
     """A pool, not one connection: a service outlives a Postgres restart. No prepared statements,
-    so it works through PgBouncer (AsyncPostgresSaver.from_conn_string always prepares)."""
-    kwargs = {"autocommit": True, "prepare_threshold": None, "row_factory": dict_row}
+    so it works through PgBouncer (AsyncPostgresSaver.from_conn_string always prepares).
+
+    setup() has its own connection and the pool starts empty, so no socket is open once startup is
+    done. AgentCore snapshots the process at that point, and a restored socket is dead (ADR 017)."""
+    kwargs: dict[str, Any] = {
+        "autocommit": True,
+        "prepare_threshold": None,
+        "row_factory": dict_row,
+    }
     async with AsyncConnectionPool[Any](
         dsn,
-        min_size=1,
+        min_size=0,  # nothing open until the first run: see below
         max_size=max_size,
         kwargs=kwargs,
         check=AsyncConnectionPool.check_connection,
         open=False,
     ) as pool:
-        saver = AsyncPostgresSaver(pool)
         # setup() runs LangGraph's migrations (CREATE ... IF NOT EXISTS). Concurrent workers can
         # race on those (same failure as Phase 1B), so serialise. A transaction lock, not a session
         # lock: PgBouncer may run the unlock of a session lock on another server connection.
         async with (
             await psycopg.AsyncConnection.connect(dsn, prepare_threshold=None) as lock,
             lock.transaction(),
+            await psycopg.AsyncConnection.connect(dsn, **kwargs) as conn,
         ):
             await lock.execute("SELECT pg_advisory_xact_lock(hashtext('pap.migrate.checkpoints'))")
-            await saver.setup()
-        yield saver
+            await AsyncPostgresSaver(conn).setup()
+        yield AsyncPostgresSaver(pool)
 
 
 def run_config(tenant_id: str, run_id: str) -> dict[str, Any]:

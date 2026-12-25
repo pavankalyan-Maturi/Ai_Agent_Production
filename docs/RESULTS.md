@@ -544,3 +544,12 @@ minus the 400 ms of model time. `python -m scripts.bench_agent_service`.
   no repeated planning call (1 trial per test run; the checkpoint itself was tested 30 times in Phase 2B).
 - SIGTERM during a run: the caller got the answer and the verdict was still recorded.
 - Quality and cost with a real model through this service: NOT MEASURED.
+
+## Phase 10: AgentCore Runtime vs our service (ADR 017)
+AgentCore latency, billed CPU and memory: NOT MEASURED. Waiting for the AWS run (docs/runbooks/agentcore.md).
+
+Measured locally (4 cores, one agent process, mock model 200 ms per call, hash embedder):
+- CPU per run: 0.049 s (60 runs one after another). Start-up: 2.0 s of CPU. First run: 0.13 s of CPU.
+- Memory of the process: 167 MB after start, 179 MB after 61 runs. The embedding model is NOT included.
+- Open sockets after start-up: 0. Before this change the same test failed.
+- Rehearsal of the full flow in the real container, both arms pointing at it: 263 of 263 runs answered.

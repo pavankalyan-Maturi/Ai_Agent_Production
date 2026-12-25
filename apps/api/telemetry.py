@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import time
 from collections.abc import Awaitable, Callable
 
@@ -12,6 +13,7 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
+from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.routing import Match
 
@@ -26,16 +28,28 @@ HTTP_LATENCY = Histogram(
 )
 
 # Routes whose spans add noise and no signal.
-EXCLUDED_URLS = "healthz,readyz,metrics"
+EXCLUDED_URLS = "healthz,readyz,metrics,(?<!v1)/ping$"
+
+
+class OsRandomIds(RandomIdGenerator):
+    """Ids from the kernel, not from `random`. On AgentCore every session is restored from one
+    memory snapshot, so `random` would give each session the same trace ids (ADR 017)."""
+
+    def generate_span_id(self) -> int:
+        return secrets.randbits(64) or 1
+
+    def generate_trace_id(self) -> int:
+        return secrets.randbits(128) or 1
 
 
 def build_tracer_provider(
     settings: Settings, exporter: SpanExporter | None = None, processor: SpanProcessor | None = None
 ) -> TracerProvider:
     provider = TracerProvider(
+        id_generator=OsRandomIds(),
         resource=Resource.create(
             {"service.name": settings.service_name, "deployment.environment.name": settings.env}
-        )
+        ),
     )
     if processor is not None:
         provider.add_span_processor(processor)

@@ -9,7 +9,7 @@ jobs:
   terraform:
     runs-on: ubuntu-latest
     strategy:
-      matrix: {dir: [eks, k3s]}
+      matrix: {dir: [eks, k3s, agentcore]}
     defaults:
       run:
         working-directory: deploy/terraform/${{ matrix.dir }}

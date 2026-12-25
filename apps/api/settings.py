@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     agent_model: str = "agent-research"
     agent_max_concurrent: int = 16  # per process; above it a run is refused, not queued
     agent_timeout_s: float = 120.0
-    agent_task_retention_days: int = 7
+    agent_task_retention_days: int = Field(default=7, ge=0)  # 0 = another process purges
     # Live scoring (ADR 015). None = free failure tags only.
     online_judge_model: str | None = "agent-research"
     online_judge_sample_rate: float = Field(default=0.1, ge=0, le=1)

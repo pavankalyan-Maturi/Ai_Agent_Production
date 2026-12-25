@@ -53,6 +53,7 @@ docs/                SPEC, TASKS, handoff, RESULTS, COSTS, adr/, runbooks/
 | Keycloak | `quay.io/keycloak/keycloak:26.4.2`, compose profile `auth`, dev mode (ADR 009) | compose |
 | vLLM | 0.34.0 (Phase 7, human-run), Llama-3.1-8B-Instruct + EAGLE-3 head | ADR 013 |
 | Burst IaC | Terraform 1.13.4, hashicorp/aws 6.20.0, EKS 1.34 (standard support), k3s v1.34.1+k3s1 | code only (ADR 014) |
+| AgentCore Runtime | platform V2, x86_64, A2A, via boto3 >= 1.44.23 in uv.lock (Terraform 6.20.0 lacks the options) | code only (ADR 017) |
 | Burst add-ons | LBC chart 3.2.0, metrics-server 3.13.0, KEDA 2.18.1, Argo CD chart 9.1.0, Chaos Mesh 2.7.3, Crunchy PGO 5.8.2 (UNVERIFIED) | code only (ADR 014) |
 
 ## Models (Claude via LiteLLM; one place to change)
@@ -84,6 +85,7 @@ GUARD_STEP_CHECK=on, CACHE_SEMANTIC=on, SPEC_DECODING=off
 - P7 serving (human-run): vLLM 0.34 OpenAI-compatible endpoint via LiteLLM; prefix caching and EAGLE-3 on/off benchmark (TTFT, TPOT, tok/s at batch 1/8/32)
 - P8 cloud burst (human-run): terraform plan validated in CI; apply, Argo CD sync, KEDA scale-out under Locust, pgBackRest restore drill (RTO measured), destroy; evidence committed
 - P9 online evals: every finished run tagged; sampled judge calibrated against the gold-aware judge; no content on spans; drift rule chosen by measured false-alarm rate; clusters read back from Langfuse [eval-gate, compose-smoke]
+- P10 AgentCore (human-run): the same container on AgentCore Runtime and on our box; latency cold and warm, billed vCPU-h and GB-h; no socket open at snapshot time [ci]; destroy; evidence committed
 
 ## Budget (Claude usage, USD, estimates)
 P0 6 | P1 14 | P2 16 | P3 10 | P4 10 | P5 10 | P6 12 | P7 6 | P8 6 | reserve 10 (total 100)

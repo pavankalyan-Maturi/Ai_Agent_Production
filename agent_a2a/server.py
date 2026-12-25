@@ -132,6 +132,10 @@ class GraphExecutor(AgentExecutor):
         self.max_concurrent, self.timeout_s = max_concurrent, timeout_s
         self._active = 0
 
+    @property
+    def busy(self) -> bool:
+        return self._active > 0
+
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         # TenantUser.display_name, set from the token
         tenant, caller = context.call_context.user.user_name.split(":", 1)
@@ -251,10 +255,9 @@ def build_a2a_app(
     app: FastAPI | None = None,
 ) -> FastAPI:
     app = app or FastAPI(title="pap A2A")
+    executor = GraphExecutor(graph_for, quality, max_concurrent=max_concurrent, timeout_s=timeout_s)
     handler = DefaultRequestHandler(
-        agent_executor=GraphExecutor(
-            graph_for, quality, max_concurrent=max_concurrent, timeout_s=timeout_s
-        ),
+        agent_executor=executor,
         task_store=task_store or InMemoryTaskStore(),
         agent_card=card,
     )
@@ -267,6 +270,12 @@ def build_a2a_app(
     @app.get(JWKS_PATH, include_in_schema=False)
     async def keys() -> dict[str, Any]:
         return jwks
+
+    @app.get("/ping", include_in_schema=False)
+    async def ping() -> dict[str, str]:
+        """AgentCore's health check (ADR 017). HealthyBusy keeps a session alive while a run that
+        was started with returnImmediately is still going."""
+        return {"status": "HealthyBusy" if executor.busy else "Healthy"}
 
     app.add_middleware(
         AuthenticationMiddleware, backend=BearerBackend(verifier), on_error=_auth_error
