@@ -9,8 +9,9 @@
   `evals/online/calibrate.py` runs in eval-gate, report-only. `evals/online/drift.py` picks the rule.
 - Result: the judge without a gold answer reaches kappa 0.33, below the 0.6 bar. Trend alert only.
 - Open: (1) no deployed service runs the agent, so nothing scores real traffic yet; build one entrypoint
-  that passes `quality=QualityMonitor(...)` to `build_a2a_app` and scrape it. (2) `pip-audit` fails on
-  orjson 3.13.0 (no fixed release on 2026-12-25; transitive via LangGraph). (3) The Phase 6 gate compares
+  that passes `quality=QualityMonitor(...)` to `build_a2a_app` and scrape it. (2) `pip-audit` ignores
+  four orjson 3.13.0 advisories (PYSEC-2026-4403 to 4406, no fixed release on 2026-12-25; owner's
+  decision). Remove the ignores in security.yml once a fixed orjson is locked. (3) The Phase 6 gate compares
   human labels with answers that may have been re-sampled; it should skip labels whose answer changed.
   (4) Replace the 0.176 baseline after the first healthy weeks of traffic.
 - Next step: the agent service (P9.5), then the AgentCore comparison.
