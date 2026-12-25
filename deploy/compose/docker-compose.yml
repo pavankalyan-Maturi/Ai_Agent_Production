@@ -270,7 +270,9 @@ services:
     # MinIO's Docker Hub images are no longer published; SeaweedFS is the S3-compatible stand-in (ADR-0001).
     image: chrislusf/seaweedfs:4.01
     profiles: [core, llmobs, full]
-    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-master.volumeSizeLimitMB=256"]
+    # Every bucket reserves its own volumes. With the default of 8 the third bucket, or the second
+    # one next to a busy Langfuse, fails with InternalError. Volumes take no space until used.
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-master.volumeSizeLimitMB=256", "-volume.max=64"]
     environment:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-pap-dev}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-pap-dev-secret}
