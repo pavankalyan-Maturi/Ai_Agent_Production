@@ -53,7 +53,17 @@ class Settings(BaseSettings):
 
     # A2A (Phase 3, ADR 008): card signing key (EC P-256 PEM) and public base URL.
     a2a_signing_key: SecretStr | None = None
-    a2a_base_url: str = "http://localhost:8000"
+    a2a_base_url: str = "http://localhost:8003"  # tokens need aud = {this}/a2a/v1
+
+    # Agent service (ADR 016). Models are LiteLLM aliases and must have a price in agent/model.py.
+    agent_model: str = "agent-research"
+    agent_max_concurrent: int = 16  # per process; above it a run is refused, not queued
+    agent_timeout_s: float = 120.0
+    agent_task_retention_days: int = 7
+    # Live scoring (ADR 015). None = free failure tags only.
+    online_judge_model: str | None = "agent-research"
+    online_judge_sample_rate: float = Field(default=0.1, ge=0, le=1)
+    online_judge_max_usd_per_day: float = 0.50  # per process
 
     # MCP server (Phase 3, ADR 007). OAuth resource server: verifies JWTs it never issues.
     mcp_jwt_key: SecretStr | None = None  # HS256 secret or RS256/ES256 public key (PEM)

@@ -13,7 +13,7 @@ es deploy/helm/pap/values-eks.yaml > "$S/eks.yaml"
 helm lint deploy/helm/pap
 helm lint deploy/helm/pap -f "$S/eks.yaml"
 helm template pap deploy/helm/pap -n pap > "$S/default.yaml"
-helm template pap deploy/helm/pap -n pap -f "$S/eks.yaml" > "$S/eks-rendered.yaml"
+helm template pap deploy/helm/pap -n pap -f "$S/eks.yaml" --set agent.enabled=true > "$S/eks-rendered.yaml"
 { es deploy/argocd/application.yaml; es deploy/helm/pap/values-eks.yaml | sed 's/^/        /'; } > "$S/app.yaml"
 es deploy/pgbackrest/restore-cluster.yaml > "$S/restore.yaml"
 

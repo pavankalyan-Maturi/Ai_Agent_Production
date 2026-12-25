@@ -10,6 +10,7 @@ Chaos engineering beyond one Chaos Mesh experiment; RL training; multi-tenant Sa
 ## Repo layout (created as phases land)
 ```
 apps/api/            FastAPI app (routes, SSE, auth, rate limits)
+apps/agent/          the agent as a service (A2A, :8003)
 apps/worker/         Celery ingestion workers (RabbitMQ, DLQ)
 agent/               LangGraph graph: planner, tools, budgets, HITL, memory
 retrieval/           chunking, contextual retrieval, hybrid (pgvector + FTS), rerank
@@ -43,6 +44,7 @@ docs/                SPEC, TASKS, handoff, RESULTS, COSTS, adr/, runbooks/
 | LangGraph | langgraph==1.2.24, checkpoint==4.3.2, checkpoint-postgres==3.2.1, prebuilt==1.1.3; psycopg 3 | installed (ADR 004) |
 | MCP | spec 2026-07-28 (stateless); `mcp[cli]==2.3.*` (MCPServer) | installed 2.3.0 (ADR 007: was 2.0.*, moved for 5 CVEs) |
 | A2A | spec 1.0; `a2a-sdk>=1.1,<2` | installed 1.3.1 (ADR 008) |
+| SQLAlchemy | `sqlalchemy[asyncio]>=2.0.40,<2.1`, A2A task store only | installed 2.0.59 (ADR 016) |
 | Tool governance | `mcp-rbac-gateway>=0.2.0,<0.3` (import `mcp_rbac_gateway`), policy `sentinel.yaml` | installed (ADR 006) |
 | LiteLLM proxy | `litellm[proxy]==1.110.0` (own image, uid 10001, admin routes blocked); never 1.107.0 | built P4 (ADR 011) |
 | Load test | `locust==2.47.0` via `uvx` (not a project dependency) | P4 |

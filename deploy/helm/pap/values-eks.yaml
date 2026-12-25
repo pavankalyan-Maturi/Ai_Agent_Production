@@ -12,6 +12,8 @@ ingress:
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/inbound-cidrs: ${ALLOWED_CIDR}
     alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    # An agent run may take 120 s; the default idle timeout of 60 s would cut it off.
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=150
 postgres:
   pgbackrest:
     s3:

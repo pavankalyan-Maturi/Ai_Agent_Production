@@ -1,6 +1,21 @@
 # Handoff
 
-## Latest: Phase 9, online evals (2026-12-25, PR #32, ADR 015)
+## Latest: Phase 9.5, the agent as a service (2026-12-25, branch claude/project-thread-bpl214, ADR 016)
+- Done: `apps/agent/main.py` (port 8003, compose service `agent`) runs the graph with guardrails,
+  governance, LiteLLM, per-caller limits, Postgres checkpoints and live scoring behind A2A. Tasks are in
+  Postgres (`agent_a2a/store.py`). Any replica continues a killed run when the client resends the task
+  id. New alias `agent-research` (Haiku with the eval settings) and `mock-agent`. The Helm chart has
+  `agent.enabled` (off by default; needs `PAP_A2A_SIGNING_KEY` in the pap-app secret).
+- Verified here: unit and integration tests through a real PgBouncer, including SIGKILL mid-run and
+  SIGTERM; LiteLLM 1.110.0 sends `thinking: disabled` and `effort: low` to a fake Anthropic endpoint;
+  helm lint and kubeconform. The Keycloak and compose path runs only in CI (`scripts/agent_smoke.sh`).
+- NOT run: a paid model through the service, the agent pods on any cluster.
+- Open: (1) no automatic restart of orphaned runs, the client must resend; (2) audit log is per pod;
+  (3) open items 2 to 4 of Phase 9 below still stand.
+- Next step: the Bedrock AgentCore comparison.
+- Versions: new `sqlalchemy[asyncio]>=2.0.40,<2.1`. No other pin changed.
+
+## Previous: Phase 9, online evals (2026-12-25, PR #32, ADR 015)
 - Done: `agent/quality.py` scores each finished A2A run (free failure tags on all, a sampled Haiku
   judge on a background thread with queue and daily USD caps). Verdicts are content-free spans under a
   new `invoke_agent` root span plus Prometheus counters. Alert rules in

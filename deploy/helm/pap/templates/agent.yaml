@@ -1,0 +1,91 @@
+{{- if .Values.agent.enabled }}
+# The research agent (ADR 016). Off by default: it needs PAP_A2A_SIGNING_KEY in the pap-app secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pap-agent
+  labels: {{- include "pap.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.agent.replicas }}
+  selector:
+    matchLabels: {app.kubernetes.io/name: pap-agent}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pap-agent
+        {{- include "pap.labels" . | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8003"
+    spec:
+      # Longer than preStop plus one whole run, so a rollout cuts no answer short.
+      terminationGracePeriodSeconds: 150
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999  # numeric: kubelet cannot verify a named USER (app) is non-root
+        runAsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: agent
+          image: {{ include "pap.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [uvicorn, --factory, "apps.agent.main:create_app", --host, 0.0.0.0, --port, "8003",
+                    --timeout-graceful-shutdown, "130"]
+          ports: [{name: http, containerPort: 8003}]
+          env:
+            {{- range $k, $v := .Values.agent.env }}
+            - {name: {{ $k }}, value: {{ $v | quote }}}
+            {{- end }}
+            - {name: PAP_REDIS_URL, value: "redis://pap-redis:6379/0"}
+            {{- if .Values.mockLlm.enabled }}
+            - {name: PAP_LLM_GATEWAY_URL, value: "http://pap-mock-llm:8010"}
+            - {name: PAP_AGENT_MODEL, value: mock-agent}
+            - {name: PAP_ONLINE_JUDGE_MODEL, value: mock-agent}
+            {{- end }}
+            {{- if .Values.postgres.enabled }}
+            - name: PAP_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: pap-db-pguser-pap, key: pgbouncer-uri}
+            {{- end }}
+          envFrom:
+            - secretRef: {name: {{ .Values.api.existingSecret }}}
+          lifecycle:
+            preStop:
+              sleep: {seconds: 10}  # leave the load balancer before refusing connections
+          startupProbe:  # the first start downloads the embedding model
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          resources: {{- toYaml .Values.agent.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]  # fastembed cache, tool audit log
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pap-agent
+  labels: {{- include "pap.labels" . | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: pap-agent}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pap-agent
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: pap-agent}
+{{- end }}

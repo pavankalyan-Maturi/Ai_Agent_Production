@@ -2,29 +2,17 @@
 
 from __future__ import annotations
 
-import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI
 from opentelemetry.sdk.trace import TracerProvider
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from starlette.routing import Match
 
 from apps.api import chat, health, ingest, security
 from apps.api.auth import verifier_from_settings
 from apps.api.settings import Settings, get_settings
-from apps.api.telemetry import HTTP_LATENCY, HTTP_REQUESTS, build_tracer_provider, instrument
-
-
-def _route_template(request: Request) -> str:
-    # Label by route template, never raw path, to keep metric cardinality bounded.
-    for route in request.app.router.routes:
-        match, _ = route.matches(request.scope)
-        if match is Match.FULL:
-            return str(getattr(route, "path", "unmatched"))
-    return "unmatched"
+from apps.api.telemetry import add_metrics, build_tracer_provider, instrument
 
 
 def _default_ingest_deps(settings: Settings) -> Callable[[], tuple[Any, Any]]:
@@ -86,20 +74,7 @@ def create_app(
     app.state.governance = governance
     app.include_router(security.build_router(lambda: _governance(app)))
 
-    @app.middleware("http")
-    async def prometheus_mw(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        route = _route_template(request)
-        start = time.perf_counter()
-        response = await call_next(request)
-        HTTP_LATENCY.labels(request.method, route).observe(time.perf_counter() - start)
-        HTTP_REQUESTS.labels(request.method, route, str(response.status_code)).inc()
-        return response
-
-    @app.get("/metrics", include_in_schema=False)
-    async def metrics() -> Response:
-        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+    add_metrics(app)
 
     @app.get("/v1/ping")
     async def ping() -> dict[str, str]:

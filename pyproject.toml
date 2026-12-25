@@ -30,6 +30,7 @@ dependencies = [
   "mcp[cli]==2.3.*",
   "a2a-sdk[http-server,signing]>=1.1,<2",
   "httpx>=0.28,<0.30",
+  "sqlalchemy[asyncio]>=2.0.40,<2.1",
 ]
 
 [dependency-groups]

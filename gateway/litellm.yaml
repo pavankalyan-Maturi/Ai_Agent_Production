@@ -6,6 +6,10 @@ model_list:
     litellm_params: {model: anthropic/claude-sonnet-5-5, api_key: os.environ/ANTHROPIC_API_KEY}
   - model_name: agent-fast
     litellm_params: {model: anthropic/claude-haiku-5-5, api_key: os.environ/ANTHROPIC_API_KEY}
+  # The exact model settings the agent evals and the online judge were measured with (ADR 012, 015).
+  - model_name: agent-research
+    litellm_params: {model: anthropic/claude-haiku-5-5, api_key: os.environ/ANTHROPIC_API_KEY,
+                     thinking: {type: disabled}, output_config: {effort: low}}
   # Self-hosted vLLM (ADR 013). Compose points VLLM_API_BASE at the mock until a GPU box exists.
   - model_name: local-vllm
     litellm_params: {model: hosted_vllm/local-llm, api_base: os.environ/VLLM_API_BASE,
@@ -13,6 +17,8 @@ model_list:
   # Mock upstream (gateway/mock_llm.py) for CI and load tests.
   - model_name: mock
     litellm_params: {model: openai/mock, api_base: os.environ/MOCK_LLM_BASE, api_key: none}
+  - model_name: mock-agent  # searches once, then cites the first hit
+    litellm_params: {model: openai/mock-agent, api_base: os.environ/MOCK_LLM_BASE, api_key: none}
   - model_name: mock-flaky
     litellm_params: {model: openai/mock-flaky, api_base: os.environ/MOCK_LLM_BASE, api_key: none}
   - model_name: mock-slow

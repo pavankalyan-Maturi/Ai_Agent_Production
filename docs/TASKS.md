@@ -63,4 +63,4 @@ Acceptance: DLQ test, filtered-recall test, ablation row per config with CI link
 
 ## Phase 9: Online evals  [CHECKPOINT: alert threshold + judge quality review]
 - P9.1 online scorer (free tags, sampled judge, caps), P9.2 drift + silent-judge alerts, P9.3 failure clusters from Langfuse, P9.4 calibration + simulation [DONE, PR #32, ADR 015]
-- P9.5 run the agent as a service so the scorer sees real traffic [OPEN]
+- P9.5 run the agent as a service so the scorer sees real traffic [REVIEW, PR from claude/project-thread-bpl214, ADR 016]

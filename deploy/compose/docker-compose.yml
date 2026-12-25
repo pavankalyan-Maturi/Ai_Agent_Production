@@ -1,5 +1,5 @@
 # Profiles:
-#   core   : postgres+pgvector, pgbouncer, redis, rabbitmq, api, ingest-worker, s3
+#   core   : postgres+pgvector, pgbouncer, redis, rabbitmq, api, agent, ingest-worker, s3
 #   obs    : otel-collector, prometheus, grafana, loki
 #   llmobs : langfuse v4 (web, worker, clickhouse, redis, S3) -- heavy, off by default
 #   auth   : keycloak (OIDC IdP for the api, realm `pap`, dev client `pap-demo`)
@@ -77,6 +77,7 @@ services:
       PAP_S3_ENDPOINT_URL: http://s3:8333
       PAP_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-pap-dev}
       PAP_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-pap-dev-secret}
+      PAP_EMBEDDER: ${PAP_EMBEDDER:-fastembed}
       FASTEMBED_CACHE_PATH: /tmp/fastembed
     depends_on:
       pgbouncer: {condition: service_started}
@@ -112,6 +113,42 @@ services:
       redis: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
     ports: ["127.0.0.1:8000:8000"]
+
+  # The research agent over A2A 1.0 (ADR 016). Tokens: aud=http://localhost:8003/a2a/v1, scope
+  # pap:agent. Free by default (mock model); for real answers put ANTHROPIC_API_KEY,
+  # PAP_AGENT_MODEL=agent-research and PAP_ONLINE_JUDGE_MODEL=agent-research in .env.
+  agent:
+    image: pap-api:dev
+    profiles: [core, full]
+    command: ["uvicorn", "--factory", "apps.agent.main:create_app", "--host", "0.0.0.0", "--port", "8003", "--timeout-graceful-shutdown", "130"]
+    stop_grace_period: 140s  # longer than one run (PAP_AGENT_TIMEOUT_S=120)
+    environment:
+      PAP_ENV: local
+      PAP_SERVICE_NAME: pap-agent
+      PAP_DATABASE_URL: postgresql://pap:${POSTGRES_PASSWORD:-pap-dev-only}@pgbouncer:5432/pap
+      PAP_REDIS_URL: redis://redis:6379/0
+      PAP_EMBEDDER: ${PAP_EMBEDDER:-fastembed}  # must match ingest-worker
+      FASTEMBED_CACHE_PATH: /tmp/fastembed
+      PAP_SENTINEL_AUDIT_DB: /tmp/sentinel/audit.db
+      PAP_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      PAP_LLM_GATEWAY_URL: http://litellm:4000
+      PAP_LLM_API_KEY: ${LITELLM_MASTER_KEY:-sk-pap-dev-only}
+      PAP_AGENT_MODEL: ${PAP_AGENT_MODEL:-mock-agent}
+      PAP_ONLINE_JUDGE_MODEL: ${PAP_ONLINE_JUDGE_MODEL:-mock-agent}
+      PAP_ONLINE_JUDGE_SAMPLE_RATE: ${PAP_ONLINE_JUDGE_SAMPLE_RATE:-0.1}
+      PAP_A2A_BASE_URL: http://localhost:8003
+      PAP_OIDC_ISSUER: http://localhost:8080/realms/pap
+      PAP_OIDC_JWKS_URL: http://keycloak:8080/realms/pap/protocol/openid-connect/certs
+    depends_on:
+      pgbouncer: {condition: service_started}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/readyz')"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s  # downloads the embedding model on first start
+      retries: 10
+    ports: ["127.0.0.1:8003:8003"]
 
   # ---------------- auth (Phase 5 follow-up, ADR 009) ----------------
   # Dev-mode Keycloak with an imported realm: H2 store, no persistence, dev-only secrets.

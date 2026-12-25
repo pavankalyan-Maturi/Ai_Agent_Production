@@ -7,6 +7,8 @@ client can verify the card it fetched before trusting anything in it.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 from collections.abc import Callable
 from typing import Any
@@ -79,7 +81,8 @@ def build_card(base_url: str, version: str) -> AgentCard:
 
 
 def signing_key(pem: str) -> ec.EllipticCurvePrivateKey:
-    key = load_pem_private_key(pem.encode(), password=None)
+    # Env files hold one line per value, so accept newlines written as \\n.
+    key = load_pem_private_key(pem.replace("\\n", "\n").encode(), password=None)
     if not isinstance(key, ec.EllipticCurvePrivateKey) or key.curve.name != "secp256r1":
         raise ValueError("PAP_A2A_SIGNING_KEY must be an EC P-256 private key (ES256)")
     return key
@@ -88,6 +91,13 @@ def signing_key(pem: str) -> ec.EllipticCurvePrivateKey:
 def sign_card(card: AgentCard, key: ec.EllipticCurvePrivateKey, kid: str, jku: str) -> AgentCard:
     header: ProtectedHeader = {"kid": kid, "alg": ALG, "jku": jku, "typ": "JOSE"}
     return create_agent_card_signer(key, header)(card)  # type: ignore[arg-type]
+
+
+def key_id(key: ec.EllipticCurvePrivateKey) -> str:
+    """RFC 7638 thumbprint: replicas sharing a key agree on its id, and a new key gets a new one."""
+    pub = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(key.public_key()))
+    canon = json.dumps({k: pub[k] for k in ("crv", "kty", "x", "y")}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(hashlib.sha256(canon.encode()).digest()).rstrip(b"=").decode()
 
 
 def jwks(key: ec.EllipticCurvePrivateKey, kid: str) -> dict[str, Any]:

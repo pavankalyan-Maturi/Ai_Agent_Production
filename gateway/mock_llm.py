@@ -1,8 +1,10 @@
 """OpenAI-compatible mock upstream: stands in for vLLM/Claude behind LiteLLM in CI and load tests.
 
 `uvicorn gateway.mock_llm:app --port 8010`. Models: `mock` answers deterministically,
-`mock-flaky` always returns 503 (to exercise LiteLLM fallbacks), `mock-slow` streams slowly
-(to exercise client-disconnect propagation). MOCK_LATENCY_S adds per-request latency.
+`mock-agent` behaves like the agent's planner (search once, then cite the first hit) and like the
+online judge (always SUPPORTED), `mock-flaky` always returns 503 (to exercise LiteLLM fallbacks),
+`mock-slow` streams slowly (to exercise client-disconnect propagation).
+MOCK_LATENCY_S adds per-request latency.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import time
 from collections.abc import AsyncIterator
 from typing import Any
@@ -36,6 +39,20 @@ def _answer(messages: list[dict[str, Any]]) -> str:
     return f"mock answer ({len(text.split())} words): {text[:80]}"
 
 
+def _agent(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> dict[str, Any]:
+    if any(m["role"] == "system" and "VERDICT:" in str(m["content"]) for m in messages):
+        return {"role": "assistant", "content": "The evidence was checked.\nVERDICT: SUPPORTED"}
+    results = [str(m.get("content")) for m in messages if m["role"] == "tool"]
+    if tools and not results:
+        query = next(str(m["content"]) for m in reversed(messages) if m["role"] == "user")
+        call = {"name": "search", "arguments": json.dumps({"query": query[:500]})}
+        calls = [{"id": "call_search", "type": "function", "function": call}]
+        return {"role": "assistant", "content": None, "tool_calls": calls}
+    hit = re.search(r"^\[([^\[\]\n]+)\] (.+)$", results[-1], re.M) if results else None
+    text = f"{hit[2][:200]} [{hit[1]}]" if hit else "The documents do not contain the answer."
+    return {"role": "assistant", "content": text}
+
+
 def _usage(messages: list[dict[str, Any]], answer: str) -> dict[str, int]:
     p = sum(len(str(m.get("content", "")).split()) for m in messages)
     c = len(answer.split())
@@ -49,7 +66,7 @@ async def health() -> dict[str, Any]:
 
 @app.get("/v1/models")
 async def models() -> dict[str, Any]:
-    ids = ("mock", "mock-flaky", "mock-slow")
+    ids = ("mock", "mock-agent", "mock-flaky", "mock-slow")
     return {"object": "list", "data": [{"id": i, "object": "model"} for i in ids]}
 
 
@@ -61,7 +78,10 @@ async def chat(body: ChatBody) -> dict[str, Any] | StreamingResponse:
         raise HTTPException(503, "injected upstream failure")
     if delay := float(os.environ.get("MOCK_LATENCY_S", "0")):
         await asyncio.sleep(delay)
-    answer = _answer(body.messages)
+    message: dict[str, Any] = {"role": "assistant", "content": _answer(body.messages)}
+    if model.startswith("mock-agent"):
+        message = _agent(body.messages, body.tools)
+    answer = str(message["content"] or "")
     created, rid = int(time.time()), f"chatcmpl-mock-{app.state.stats['requests']}"
     if not body.stream:
         return {
@@ -72,8 +92,8 @@ async def chat(body: ChatBody) -> dict[str, Any] | StreamingResponse:
             "choices": [
                 {
                     "index": 0,
-                    "message": {"role": "assistant", "content": answer},
-                    "finish_reason": "stop",
+                    "message": message,
+                    "finish_reason": "tool_calls" if "tool_calls" in message else "stop",
                 }
             ],
             "usage": _usage(body.messages, answer),
