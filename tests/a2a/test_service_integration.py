@@ -284,3 +284,30 @@ def test_busy_and_rate_limited_runs_fail_fast_with_a_reason(
     other = f"{tenant}x"  # its own bucket
     task = send(limited, other, "anything")["result"]["task"]
     assert "rate limit tpm" in task["status"]["message"]["parts"][0]["text"]
+
+
+def open_sockets(pid: int) -> int:
+    """Established TCP connections of one process (Linux)."""
+    links = [os.readlink(f) for f in Path(f"/proc/{pid}/fd").iterdir() if f.is_symlink()]
+    mine = {x[8:-1] for x in links if x.startswith("socket:[")}
+    lines = [
+        row.split()
+        for table in Path(f"/proc/{pid}/net").glob("tcp*")  # tcp6 only where IPv6 is on
+        for row in table.read_text().splitlines()[1:]
+    ]
+    return sum(f[3] == "01" and f[9] in mine for f in lines)
+
+
+def test_ready_to_be_snapshotted_and_busy_while_a_run_is_open(
+    stack: Callable[..., Stack], tenant: str
+) -> None:
+    """AgentCore freezes the process once /ping answers, and a restored socket is dead (ADR 017)."""
+    s = stack(1.0)
+    # /readyz (used to wait) opens and closes its own connections.
+    url, p = s.replica(PAP_AGENT_TASK_RETENTION_DAYS="0")
+    wait(lambda: open_sockets(p.pid) == 0, "no open socket after startup", 5)
+
+    assert httpx.get(f"{url}/ping").json() == {"status": "Healthy"}
+    send(url, tenant, "How hot is the reactor core?", block=False)
+    wait(lambda: httpx.get(f"{url}/ping").json() == {"status": "HealthyBusy"}, "busy", 5)
+    wait(lambda: httpx.get(f"{url}/ping").json() == {"status": "Healthy"}, "idle again", 15)

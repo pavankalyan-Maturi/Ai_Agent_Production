@@ -63,4 +63,8 @@ Acceptance: DLQ test, filtered-recall test, ablation row per config with CI link
 
 ## Phase 9: Online evals  [CHECKPOINT: alert threshold + judge quality review]
 - P9.1 online scorer (free tags, sampled judge, caps), P9.2 drift + silent-judge alerts, P9.3 failure clusters from Langfuse, P9.4 calibration + simulation [DONE, PR #32, ADR 015]
-- P9.5 run the agent as a service so the scorer sees real traffic [REVIEW, PR from claude/project-thread-bpl214, ADR 016]
+- P9.5 run the agent as a service so the scorer sees real traffic [DONE, PR #33, ADR 016]
+
+## Phase 10: AgentCore comparison (human-run)  [CHECKPOINT: before any AWS spend]
+- P10.1 snapshot-safe service, `/ping`, agent image, Terraform, bench, up/destroy scripts, runbook, ADR 017 [REVIEW, PR from claude/project-thread-06qjk3]
+- P10.2 human runs it; numbers -> RESULTS.md, ADR 017 decided [OPEN, human, about $1 of AWS (ESTIMATE)]

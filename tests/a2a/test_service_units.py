@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from typing import Any
 
 import pytest
@@ -12,6 +13,7 @@ from pydantic import SecretStr
 
 from agent_a2a.card import key_id, signing_key
 from apps.agent.main import create_app
+from apps.api.telemetry import build_tracer_provider
 from gateway.mock_llm import app as mock_llm
 from tests.tokens import auth_settings
 
@@ -71,3 +73,16 @@ def test_mock_agent_searches_then_cites_the_first_hit() -> None:
     assert ask([q, first, found])["content"] == "It is 300 C. [d1]"
     nothing = found | {"content": "no results"}
     assert "do not contain" in ask([q, first, nothing])["content"]
+
+
+def test_sessions_restored_from_one_snapshot_get_different_trace_ids() -> None:
+    """AgentCore restores every session with the same `random` state (ADR 017)."""
+    tracer = build_tracer_provider(settings()).get_tracer("t")
+
+    def ids() -> tuple[int, int]:
+        random.seed(7)
+        ctx = tracer.start_span("s").get_span_context()
+        return ctx.trace_id, ctx.span_id
+
+    a, b = ids(), ids()
+    assert a[0] != b[0] and a[1] != b[1]

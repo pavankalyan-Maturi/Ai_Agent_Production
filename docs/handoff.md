@@ -1,6 +1,21 @@
 # Handoff
 
-## Latest: Phase 9.5, the agent as a service (2026-12-25, branch claude/project-thread-bpl214, ADR 016)
+## Latest: Phase 10.1, AgentCore comparison ready to run (2026-12-25, branch claude/project-thread-06qjk3, ADR 017)
+- Done: the agent service can be frozen and copied by AgentCore (no open socket after start-up, trace ids
+  from the kernel, `/ping`, purge can be off). `deploy/agentcore` (image, box script),
+  `deploy/terraform/agentcore`, `scripts/agentcore.py`, `scripts/bench_agentcore.py`, up and destroy scripts.
+- Verified here: unit and integration tests; the box flow in the real container (without the Debian
+  upgrade layer and without the embedding model, both blocked here); `terraform validate`; the
+  create request against the AWS API model in botocore 1.44.23.
+- NOT run: anything on AWS. UNVERIFIED: that AgentCore forwards the `A2A-Version` header, the
+  CloudWatch usage dimensions, the image with the embedding model baked in.
+- Next step: the user approves about $1 and runs docs/runbooks/agentcore.md, then RESULTS and ADR 017 get
+  the numbers and the decision.
+- Open: per-process limits, the audit log and metrics need shared stores before AgentCore could be used
+  for real (ADR 017 table). Phase 9.5 open items (1) and (2) still stand.
+- Versions: boto3 and botocore 1.44.12 -> 1.44.23 in uv.lock (inside the SPEC pin). No other pin changed.
+
+## Previous: Phase 9.5, the agent as a service (2026-12-25, branch claude/project-thread-bpl214, ADR 016)
 - Done: `apps/agent/main.py` (port 8003, compose service `agent`) runs the graph with guardrails,
   governance, LiteLLM, per-caller limits, Postgres checkpoints and live scoring behind A2A. Tasks are in
   Postgres (`agent_a2a/store.py`). Any replica continues a killed run when the client resends the task
