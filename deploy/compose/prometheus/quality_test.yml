@@ -2,7 +2,7 @@
 rule_files: [rules/quality.yml]
 evaluation_interval: 5m
 tests:
-  - name: 40% unsupported over 200 judged runs pages
+  - name: 40% unsupported over 200 judged runs raises a ticket
     interval: 5m
     input_series:
       - {series: 'pap_online_judge_total{label="unsupported"}', values: "0+1x80"}
@@ -11,7 +11,7 @@ tests:
       - eval_time: 400m
         alertname: PapAnswerQualityDrift
         exp_alerts:
-          - exp_labels: {severity: page}
+          - exp_labels: {severity: ticket}
             exp_annotations:
               summary: "Unsupported answers are above baseline (24h lower bound 29.4%)"
               runbook: "python -m evals.online.report --all-tenants --hours 24"
@@ -22,7 +22,7 @@ tests:
       - {series: 'pap_online_judge_total{label="supported"}', values: "0+1.875x80"}
     alert_rule_test:
       - {eval_time: 400m, alertname: PapAnswerQualityDrift, exp_alerts: []}
-  - name: too few judged runs never page
+  - name: too few judged runs never alert
     interval: 5m
     input_series:
       - {series: 'pap_online_judge_total{label="unsupported"}', values: "0+1x20"}

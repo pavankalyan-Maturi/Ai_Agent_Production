@@ -23,7 +23,11 @@ answer. And live questions have no gold answer, so the calibrated offline judge 
 6. **Drift alert: Wilson lower bound above baseline, z = 3.29, at least 30 judged runs, 24 h
    window.** Picked by simulation (`evals/online/drift.py`), because a rolling window is tested
    again and again. A second alert fires when runs arrive but none is judged.
-7. **Clusters are tag sets plus the verdict** (`evals/online/report.py`), per tenant.
+7. **The drift alert opens a ticket and never blocks or pages.** Measured against the gold-aware
+   judge, the online judge reaches kappa 0.33 (precision 0.53, recall 0.41), below the 0.6 bar of
+   ADR 012. It is a trend signal, not a per-answer verdict. The rule compares the judge with its own
+   healthy rate (0.176), so a steady bias cancels.
+8. **Clusters are tag sets plus the verdict** (`evals/online/report.py`), per tenant.
 
 ## Alternatives
 - *Langfuse managed evaluators, or a batch job over traces*: both need prompts and answers stored
@@ -40,10 +44,19 @@ answer. And live questions have no gold answer, so the calibrated offline judge 
 ## Tradeoffs
 - Verdicts are lost when a pod dies, and a run cannot be re-judged later.
 - The daily cap and the queue are per process: N replicas can spend N times the cap.
-- The baseline in the rule (0.19) comes from the eval set and a different judge prompt. It has to
-  be replaced with the rate seen in the first healthy weeks of real traffic.
+- The baseline in the rule (0.176) comes from the eval set. It has to be replaced with the rate
+  seen in the first healthy weeks of real traffic.
+- The judge checks support, not truth. An answer that follows wrong or incomplete evidence passes.
+  Several disagreements with the gold-aware judge are of this kind, and no prompt fixes them.
+- A noisy judge is slow: if wrong answers double, the median alert needs about 255 judged runs. A
+  perfect judge would need about 83. At 10% sampling that is about 2,550 runs against 830.
 - The window is 24 hours, the simulation counts 200 judged runs. At other volumes the false alarm
   rate and the delay differ.
+
+## Revisit when
+- The agent serves traffic. Nothing in compose or Helm runs the A2A app today, so no Prometheus
+  target exports these counters yet; the path is proven by compose-smoke with scripted runs.
+- A stronger judge model or a few hundred fresh human labels lift kappa to 0.6. Then page on it.
 
 ## Pins
 No new dependency. `gen_ai.evaluation.*` names from the pinned semconv 0.66b2 (Development status).

@@ -81,6 +81,7 @@ GUARD_STEP_CHECK=on, CACHE_SEMANTIC=on, SPEC_DECODING=off
 - P6 evals: trajectory evals; judge kappa vs human labels >= 0.6 before the gate is enforced; MAST failure histogram; GEPA vs MIPROv2 vs baseline on one module; eval-gate blocks PR on regression beyond CI bound [eval-gate]
 - P7 serving (human-run): vLLM 0.34 OpenAI-compatible endpoint via LiteLLM; prefix caching and EAGLE-3 on/off benchmark (TTFT, TPOT, tok/s at batch 1/8/32)
 - P8 cloud burst (human-run): terraform plan validated in CI; apply, Argo CD sync, KEDA scale-out under Locust, pgBackRest restore drill (RTO measured), destroy; evidence committed
+- P9 online evals: every finished run tagged; sampled judge calibrated against the gold-aware judge; no content on spans; drift rule chosen by measured false-alarm rate; clusters read back from Langfuse [eval-gate, compose-smoke]
 
 ## Budget (Claude usage, USD, estimates)
 P0 6 | P1 14 | P2 16 | P3 10 | P4 10 | P5 10 | P6 12 | P7 6 | P8 6 | reserve 10 (total 100)

@@ -58,17 +58,31 @@ def simulate(base: float, shifted: float, window: int, streams: int = 2000, seed
     return rows
 
 
+def observed(wrong: float, recall: float, false_flag: float) -> float:
+    """Rate a noisy judge reports when `wrong` of the answers really are wrong."""
+    return wrong * recall + (1 - wrong) * false_flag
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", type=float, default=0.19)
+    ap.add_argument("--wrong", type=float, default=0.227, help="true wrong-answer rate, healthy")
+    ap.add_argument("--recall", type=float, default=0.409, help="judge recall (RESULTS Phase 9)")
+    ap.add_argument("--false-flag", type=float, default=0.107, help="judge false-flag rate")
     ap.add_argument("--window", type=int, default=200)
     a = ap.parse_args()
-    for shifted in (1.5 * a.base, 2 * a.base):
-        print(f"\nUnsupported rate {a.base:.2f} -> {shifted:.2f}, window {a.window} judged runs\n")
-        print("| Rule | P(false alarm in 1000 healthy) | Delay p50 | Delay p90 |")
-        print("|---|---|---|---|")
-        for r in simulate(a.base, shifted, a.window):
-            print("| " + " | ".join(str(v) for v in r.values()) + " |")
+    # First the judge as measured, then a perfect one, to show what its noise costs.
+    for name, rec, ff in (("measured", a.recall, a.false_flag), ("perfect", 1.0, 0.0)):
+        base = observed(a.wrong, rec, ff)
+        for factor in (2, 3):
+            bad = min(1.0, factor * a.wrong)
+            print(
+                f"\n{name} judge, wrong answers {a.wrong:.0%} -> {bad:.0%}: it reports "
+                f"{base:.3f} -> {observed(bad, rec, ff):.3f}, window {a.window}\n"
+            )
+            print("| Rule | P(false alarm in 1000 healthy) | Delay p50 | Delay p90 |")
+            print("|---|---|---|---|")
+            for r in simulate(base, observed(bad, rec, ff), a.window):
+                print("| " + " | ".join(str(v) for v in r.values()) + " |")
 
 
 if __name__ == "__main__":
