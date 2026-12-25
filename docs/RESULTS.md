@@ -523,4 +523,24 @@ A perfect judge with the shipped rule would need 83 / 117.
   8 tool results of 3 kB, local, judge replaced by a 500 ms sleep on the background thread).
 - compose-smoke with Langfuse: 12 scripted runs gave 12 verdicts, 0 spans containing the canary
   text, and the expected 2 clusters read back from Langfuse.
-- Live traffic: NOT MEASURED. No deployed service runs the agent yet.
+- Live traffic: NOT MEASURED. The agent service came later (Phase 9.5 below).
+
+## Phase 9.5: the agent as a service (ADR 016)
+Local, 4 cores shared by one agent process, the mock model, Postgres, PgBouncer, Redis and the client.
+Each run makes two model calls of 200 ms, one search and is scored at 10%. "Added" is the run's latency
+minus the 400 ms of model time. `python -m scripts.bench_agent_service`.
+
+| Concurrent runs | Runs | Added p50 | Added p95 | Runs/s |
+|---|---|---|---|---|
+| 1 | 40 | 114 ms | 171 ms | 1.9 |
+| 8 | 160 | 219 ms | 384 ms | 12.2 |
+| 16 | 160 | 680 ms | 862 ms | 14.4 |
+
+- One process tops out near 14 runs/s here, so 16 concurrent runs is a sensible limit with a fast model.
+  Real model calls take seconds, so the limit is then reached on concurrency long before CPU.
+- A profile showed 21% of the time in compiling the graph for every run. Compiling once per caller and
+  switching off the A2A SDK's spans took the 16-run rate from 12.0 to 14.4 runs/s. One run of each.
+- SIGKILL during the second model call: another replica finished the run with 1 repeated model call and
+  no repeated planning call (1 trial per test run; the checkpoint itself was tested 30 times in Phase 2B).
+- SIGTERM during a run: the caller got the answer and the verdict was still recorded.
+- Quality and cost with a real model through this service: NOT MEASURED.

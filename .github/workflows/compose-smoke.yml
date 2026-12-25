@@ -25,6 +25,8 @@ jobs:
         run: scripts/compose_smoke.sh ${{ (github.event_name != 'workflow_dispatch' || inputs.llmobs) && '--llmobs' || '' }}
       - name: Keycloak auth profile smoke
         run: scripts/keycloak_smoke.sh
+      - name: Agent service smoke (ingest, ask, restart, live verdict in Prometheus)
+        run: scripts/agent_smoke.sh
       - name: Probe latency
         run: |
           pip install -q httpx2==2.16.2

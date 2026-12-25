@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] || cp .env.example .env
+# Hash embeddings: no model download, and the worker and the agent agree. Score every agent run.
+export PAP_EMBEDDER=${PAP_EMBEDDER:-hash} PAP_ONLINE_JUDGE_SAMPLE_RATE=${PAP_ONLINE_JUDGE_SAMPLE_RATE:-1}
 PROFILES=(--profile core --profile obs)
 LLMOBS=0
 if [ "${1:-}" = "--llmobs" ]; then PROFILES+=(--profile llmobs); LLMOBS=1; fi
@@ -28,6 +30,8 @@ done
 echo "COLLECTOR_ACCEPTED_SPANS=$spans"
 
 curl -fsS localhost:9090/api/v1/targets | grep -q '"job":"pap-api"' || fail "prometheus target"
+curl -fsS localhost:8003/readyz | grep -q '"ready":true' || fail "agent /readyz"
+curl -fsS localhost:9090/api/v1/targets | grep -q '"job":"pap-agent"' || fail "prometheus agent target"
 curl -fsS -u "admin:${GRAFANA_ADMIN_PASSWORD:-pap-dev-only}" localhost:3001/api/dashboards/uid/pap-api >/dev/null \
   || fail "grafana dashboard not provisioned"
 

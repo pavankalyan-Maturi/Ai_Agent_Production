@@ -22,7 +22,7 @@ from agent.model import ScriptedModel
 from agent.quality import QualityMonitor
 from agent_a2a.card import JWKS_PATH, RPC_PATH, build_card, jwks, sign_card, verifier_from_jwks
 from agent_a2a.server import build_a2a_app
-from mcp_server.auth import JwtVerifier
+from apps.api.auth import OidcVerifier
 from tests.agent.scripted import plan_policy
 from tests.mcp.harness import FakeTool, token
 
@@ -31,6 +31,7 @@ AUD = f"{BASE}{RPC_PATH}"
 JKU = f"{BASE}{JWKS_PATH}"
 KEY = "test-key-" + "x" * 32
 ISS = "https://idp.test"
+VERIFIER = OidcVerifier(issuer=ISS, audience=AUD, key=KEY, algorithms=["HS256"])
 
 
 def a2a_token(tenant: str = "acme", **over: Any) -> str:
@@ -49,7 +50,7 @@ def setup(signer: ec.EllipticCurvePrivateKey, tmp_path: Path) -> Any:
     gov = Governance.from_yaml(audit_path=str(tmp_path / "audit.db"))
     graph = build_graph(model, [search.tool], governance=gov, checkpointer=InMemorySaver())
     card = sign_card(build_card(BASE, "0.3.0"), signer, "k1", JKU)
-    app = build_a2a_app(graph, card, jwks(signer, "k1"), JwtVerifier(KEY, issuer=ISS, audience=AUD))
+    app = build_a2a_app(lambda *_: graph, card, jwks(signer, "k1"), VERIFIER)
     yield app, search, gov
     gov.close()
 
@@ -161,8 +162,7 @@ def test_finished_run_is_scored_with_the_tokens_tenant(signer: ec.EllipticCurveP
     model = ScriptedModel(plan_policy([("search", {"query": "x"}), "300 C [d1]"]))
     graph = build_graph(model, [FakeTool("search").tool], checkpointer=InMemorySaver())
     card = sign_card(build_card(BASE, "0.3.0"), signer, "k1", JKU)
-    verifier = JwtVerifier(KEY, issuer=ISS, audience=AUD)
-    app = build_a2a_app(graph, card, jwks(signer, "k1"), verifier, quality=Spy())
+    app = build_a2a_app(lambda *_: graph, card, jwks(signer, "k1"), VERIFIER, quality=Spy())
     asyncio.run(ask(app, a2a_token("acme"), "how hot?"))
     assert seen == [("a2a-", "acme")]
 

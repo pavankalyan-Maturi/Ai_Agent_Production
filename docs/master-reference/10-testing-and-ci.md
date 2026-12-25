@@ -313,7 +313,7 @@ Say these plainly if asked. Each one is a choice made for cost or scope, not som
 - **Type checking of tests and scripts.** mypy checks the nine application packages, not `tests/`, `scripts/` or `loadtest/`. The pre-commit mypy hook is narrower again (`apps retrieval evals`), so CI can catch type errors that pre-commit let through.
 - **Other platforms.** CI runs Linux and Python 3.12 only.
 - **Automatic dependency updates.** There is no Dependabot or Renovate config; `.github/` holds only workflows. The weekly pip-audit and Trivy runs catch known CVEs, and upgrades are done by hand with an ADR when they touch a SPEC pin.
-- **The MCP server and A2A app in compose.** They are tested in-process (ASGI transports) and benchmarked, but compose does not boot them, so the smoke does not cover them.
+- **The MCP server in compose.** It is tested in-process (ASGI transports) and benchmarked, but compose does not boot it, so the smoke does not cover it. (The A2A agent service is in compose since Phase 9.5, ADR 016.)
 
 ## Testing gotchas we hit
 

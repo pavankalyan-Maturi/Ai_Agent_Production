@@ -16,6 +16,14 @@ PRICES: dict[str, tuple[float, float]] = {
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
     "scripted": (0.0, 0.0),
+    # LiteLLM aliases (gateway/litellm.yaml). A model missing here costs $0 to every USD cap, so
+    # the agent service refuses to start with one. Priced at the dearest model it can reach.
+    "agent-default": (2.0, 10.0),
+    "agent-fast": (0.10, 0.50),
+    "agent-research": (0.10, 0.50),
+    "local-vllm": (0.10, 0.50),  # falls back to agent-fast
+    "mock": (0.0, 0.0),
+    "mock-agent": (0.0, 0.0),
 }
 
 

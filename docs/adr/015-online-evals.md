@@ -54,7 +54,7 @@ answer. And live questions have no gold answer, so the calibrated offline judge 
   rate and the delay differ.
 
 ## Revisit when
-- The agent serves traffic. Nothing in compose or Helm runs the A2A app today, so no Prometheus
+- (Update: ADR 016 adds that service.) The agent serves traffic. Nothing in compose or Helm runs the A2A app today, so no Prometheus
   target exports these counters yet; the path is proven by compose-smoke with scripted runs.
 - A stronger judge model or a few hundred fresh human labels lift kappa to 0.6. Then page on it.
 

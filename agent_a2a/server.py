@@ -8,11 +8,17 @@
 
 A2A callers run as the read-only `researcher` role. The run's tool calls still go through
 mcp-rbac-gateway governance (ADR 006) when the graph is built with `governance=`.
+
+A run that lost its process (ADR 016) leaves its task in `working` and its checkpoint in Postgres.
+Sending a message with that task id to any replica continues it from the last finished step.
 """
 
 from __future__ import annotations
 
-import uuid
+import asyncio
+import logging
+import time
+from collections.abc import Callable
 from typing import Any
 
 from a2a.helpers import new_task_from_user_message, new_text_part
@@ -28,6 +34,7 @@ from a2a.server.tasks import InMemoryTaskStore, TaskStore, TaskUpdater
 from a2a.types import AgentCard
 from fastapi import FastAPI
 from opentelemetry.trace import StatusCode
+from prometheus_client import Gauge, Histogram
 from starlette.authentication import (
     AuthCredentials,
     AuthenticationBackend,
@@ -38,13 +45,30 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, Response
 
-from agent.quality import QualityMonitor
+from agent.quality import RUNS, QualityMonitor
 from agent.runner import DURABILITY, run_config
 from agent.telemetry import TENANT, ga, tracer
 from agent_a2a.card import JWKS_PATH, RPC_PATH, SCOPE
-from mcp_server.auth import JwtVerifier
+from apps.api.auth import OidcVerifier
+from gateway.agent_model import RateLimited
+
+log = logging.getLogger(__name__)
 
 ROLE = "researcher"
+MAX_QUESTION_CHARS = 8_000
+
+GraphFor = Callable[[str, str], Any]  # (tenant, caller) -> compiled graph with a checkpointer
+
+ACTIVE = Gauge("pap_agent_active_runs", "Agent runs in progress in this process")
+RUN_SECONDS = Histogram(
+    "pap_agent_run_duration_seconds",
+    "Agent run latency, refused runs excluded",
+    buckets=(0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 40, 80, 160),
+)
+
+
+def run_id_for(task_id: str) -> str:
+    return f"a2a-{task_id}"
 
 
 class TenantUser(BaseUser):
@@ -64,19 +88,24 @@ class TenantUser(BaseUser):
 class BearerBackend(AuthenticationBackend):
     """Only the JSON-RPC path needs a token; the card and JWKS are public."""
 
-    def __init__(self, verifier: JwtVerifier) -> None:
+    def __init__(self, verifier: OidcVerifier) -> None:
         self.verifier = verifier
 
     async def authenticate(self, conn: HTTPConnection) -> tuple[AuthCredentials, BaseUser] | None:
         if not conn.url.path.startswith(RPC_PATH):
             return None
         scheme, _, token = conn.headers.get("authorization", "").partition(" ")
-        tok = await self.verifier.verify_token(token) if scheme.lower() == "bearer" else None
-        if tok is None or not tok.claims:
+        # In a thread: the first token after a key rotation fetches the issuer's JWKS.
+        who = (
+            await asyncio.to_thread(self.verifier.verify, token.strip())
+            if scheme.lower() == "bearer"
+            else None
+        )
+        if who is None:
             raise AuthenticationError("invalid_token")
-        if SCOPE not in tok.scopes:
+        if SCOPE not in who.scopes:
             raise AuthenticationError("insufficient_scope")
-        return AuthCredentials(tok.scopes), TenantUser(tok.claims["tenant_id"], tok.subject or "")
+        return AuthCredentials(sorted(who.scopes)), TenantUser(who.tenant_id, who.sub)
 
 
 def _auth_error(conn: HTTPConnection, exc: Exception) -> Response:
@@ -91,21 +120,80 @@ def _auth_error(conn: HTTPConnection, exc: Exception) -> Response:
 class GraphExecutor(AgentExecutor):
     """Runs one agent graph invocation per A2A task."""
 
-    def __init__(self, graph: Any, quality: QualityMonitor | None = None) -> None:
-        self.graph, self.quality = graph, quality
+    def __init__(
+        self,
+        graph_for: GraphFor,
+        quality: QualityMonitor | None = None,
+        *,
+        max_concurrent: int = 16,
+        timeout_s: float = 120.0,
+    ) -> None:
+        self.graph_for, self.quality = graph_for, quality
+        self.max_concurrent, self.timeout_s = max_concurrent, timeout_s
+        self._active = 0
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
-        user = context.call_context.user
-        tenant = user.user_name.split(":", 1)[0]  # TenantUser.display_name, set from the token
+        # TenantUser.display_name, set from the token
+        tenant, caller = context.call_context.user.user_name.split(":", 1)
         task = context.current_task
+        resuming = task is not None
         if task is None:
             assert context.message is not None
             task = new_task_from_user_message(context.message)
             await event_queue.enqueue_event(task)
         updater = TaskUpdater(event_queue, task.id, task.context_id)
-        await updater.start_work()
+
+        async def fail(reason: str) -> None:
+            await updater.failed(updater.new_agent_message([new_text_part(f"failed: {reason}")]))
+
         question = context.get_user_input()
-        run_id = f"a2a-{task.id}"
+        # Failing a task is final, so a run being continued is never refused here.
+        if not resuming:
+            reason = ""
+            if not question.strip() or len(question) > MAX_QUESTION_CHARS:
+                reason = f"the question must have 1 to {MAX_QUESTION_CHARS} characters"
+            elif self._active >= self.max_concurrent:  # shed load, do not queue without limit
+                reason = "agent busy, retry later"
+            if reason:
+                RUNS.labels("rejected").inc()
+                return await fail(reason)
+        self._active += 1
+        ACTIVE.inc()
+        started = time.perf_counter()
+        try:
+            await updater.start_work()
+            graph = self.graph_for(tenant, caller)
+            try:
+                out = await self._run(graph, tenant, run_id_for(task.id), question)
+            except RateLimited as e:
+                RUNS.labels("rate_limited").inc()
+                await fail(str(e))
+            except TimeoutError:
+                RUNS.labels("timeout").inc()
+                await fail(f"no answer within {self.timeout_s:g}s")
+            except Exception as e:  # type only: the text can echo the question
+                RUNS.labels("error").inc()
+                log.error("agent run failed: %s", type(e).__name__)
+                await fail("internal error")
+            else:
+                if "__interrupt__" in out:  # cannot happen for the read-only role; fail closed
+                    await fail("needs approval")
+                elif out.get("status") != "done":
+                    await fail(out.get("stop_reason") or out.get("failure") or "agent stopped")
+                else:
+                    await updater.add_artifact(
+                        [new_text_part(out.get("answer", ""))], name="answer"
+                    )
+                    await updater.complete()
+            # Reached only when the task is over. A killed or cancelled process skips it, which
+            # leaves the checkpoint for the replica that continues the run.
+            await self._forget(graph, tenant, task.id)
+        finally:
+            self._active -= 1
+            ACTIVE.dec()
+            RUN_SECONDS.observe(time.perf_counter() - started)
+
+    async def _run(self, graph: Any, tenant: str, run_id: str, question: str) -> dict[str, Any]:
         # One root span per run, so its chat, tool and evaluation spans share a trace.
         # Exceptions are recorded by type only: their text can echo the question.
         with tracer().start_as_current_span(
@@ -113,27 +201,37 @@ class GraphExecutor(AgentExecutor):
         ) as span:
             span.set_attribute(ga.GEN_AI_OPERATION_NAME, "invoke_agent")
             span.set_attribute(TENANT, tenant)
+            config = run_config(tenant, run_id)
             try:
-                out = await self.graph.ainvoke(
-                    {"tenant_id": tenant, "role": ROLE, "question": question},
-                    run_config(tenant, run_id),
-                    durability=DURABILITY,
-                )
+                async with asyncio.timeout(self.timeout_s):
+                    saved = await graph.aget_state(config)
+                    span.set_attribute("pap.resumed", bool(saved.values))
+                    out: dict[str, Any]
+                    if saved.values and not saved.next:  # finished, but the task never heard
+                        out = saved.values
+                    else:
+                        out = await graph.ainvoke(
+                            None  # continue after the last checkpoint
+                            if saved.next
+                            else {"tenant_id": tenant, "role": ROLE, "question": question},
+                            config,
+                            durability=DURABILITY,
+                        )
             except Exception as e:
                 span.set_attribute("error.type", type(e).__name__)
                 span.set_status(StatusCode.ERROR)
                 raise
             if self.quality is not None and "__interrupt__" not in out:
                 self.quality.observe(run_id, out, span)
-        if "__interrupt__" in out:  # cannot happen for the read-only role; fail closed
-            await updater.failed(updater.new_agent_message([new_text_part("needs approval")]))
-            return
-        if out.get("status") != "done":
-            reason = out.get("stop_reason") or out.get("failure") or "agent stopped"
-            await updater.failed(updater.new_agent_message([new_text_part(f"failed: {reason}")]))
-            return
-        await updater.add_artifact([new_text_part(out.get("answer", ""))], name="answer")
-        await updater.complete()
+            return out
+
+    async def _forget(self, graph: Any, tenant: str, task_id: str) -> None:
+        """Drop the transcript once the task is over: it is only needed to resume."""
+        thread = run_config(tenant, run_id_for(task_id))["configurable"]["thread_id"]
+        try:
+            await graph.checkpointer.adelete_thread(thread)
+        except Exception as e:  # the hourly purge gets it later
+            log.warning("checkpoint cleanup failed: %s", type(e).__name__)
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         assert context.task_id and context.context_id
@@ -141,17 +239,22 @@ class GraphExecutor(AgentExecutor):
 
 
 def build_a2a_app(
-    graph: Any,
+    graph_for: GraphFor,
     card: AgentCard,
     jwks: dict[str, Any],
-    verifier: JwtVerifier,
+    verifier: OidcVerifier,
     *,
     task_store: TaskStore | None = None,
     quality: QualityMonitor | None = None,
+    max_concurrent: int = 16,
+    timeout_s: float = 120.0,
+    app: FastAPI | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="pap A2A")
+    app = app or FastAPI(title="pap A2A")
     handler = DefaultRequestHandler(
-        agent_executor=GraphExecutor(graph, quality),
+        agent_executor=GraphExecutor(
+            graph_for, quality, max_concurrent=max_concurrent, timeout_s=timeout_s
+        ),
         task_store=task_store or InMemoryTaskStore(),
         agent_card=card,
     )
@@ -169,7 +272,3 @@ def build_a2a_app(
         AuthenticationMiddleware, backend=BearerBackend(verifier), on_error=_auth_error
     )
     return app
-
-
-def new_kid() -> str:
-    return uuid.uuid4().hex[:16]

@@ -6,7 +6,20 @@
   "clientScopes": [
     {"name": "pap:chat", "protocol": "openid-connect", "attributes": {"include.in.token.scope": "true"}},
     {"name": "pap:ingest", "protocol": "openid-connect", "attributes": {"include.in.token.scope": "true"}},
-    {"name": "pap:admin", "protocol": "openid-connect", "attributes": {"include.in.token.scope": "true"}}
+    {"name": "pap:admin", "protocol": "openid-connect", "attributes": {"include.in.token.scope": "true"}},
+    {
+      "name": "pap:agent",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "true"},
+      "protocolMappers": [
+        {
+          "name": "aud pap-agent",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "http://localhost:8003/a2a/v1", "access.token.claim": "true", "id.token.claim": "false"}
+        }
+      ]
+    }
   ],
   "clients": [
     {
@@ -19,7 +32,7 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "defaultClientScopes": ["pap:chat", "pap:ingest"],
-      "optionalClientScopes": ["pap:admin"],
+      "optionalClientScopes": ["pap:admin", "pap:agent"],
       "protocolMappers": [
         {
           "name": "aud pap-api",

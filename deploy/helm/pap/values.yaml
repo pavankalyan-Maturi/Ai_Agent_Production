@@ -19,6 +19,22 @@ api:
   # Created by scripts/burst_up.sh from Secrets Manager: PAP_LLM_API_KEY, PAP_OIDC_* (runbook step 2).
   existingSecret: pap-app
 
+# The research agent over A2A (ADR 016). Before enabling it, add PAP_A2A_SIGNING_KEY to the
+# existingSecret above (an EC P-256 PEM; newlines may be written as \n).
+agent:
+  enabled: false
+  replicas: 2
+  resources:
+    requests: {cpu: 250m, memory: 768Mi}
+    limits: {memory: 1536Mi}
+  env:
+    PAP_ENV: staging
+    PAP_SERVICE_NAME: pap-agent
+    PAP_A2A_BASE_URL: http://pap-agent  # the public URL: it is in the card and in the token `aud`
+    PAP_SENTINEL_AUDIT_DB: /tmp/sentinel/audit.db  # per pod, lost with it
+    FASTEMBED_CACHE_PATH: /tmp/fastembed
+    HF_HOME: /tmp/hf
+
 # KEDA owns the HPA. CPU is the only trigger: the burst runs API load only (ADR 014).
 autoscaling:
   enabled: true

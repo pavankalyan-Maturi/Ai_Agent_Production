@@ -120,6 +120,7 @@ PAP_MCP_APPROVAL_TOKEN=... PAP_MCP_RESEARCHER_TOKEN=... \
 
 - **The signed card** is at `/.well-known/agent-card.json`. It is signed with JWS ES256, and the public key is at `/.well-known/jwks.json`. Clients should verify it with `agent_a2a.card.verifier_from_jwks(..., trusted_jku=...)`.
 - **`POST /a2a/v1`** runs the agent as the tenant in the caller's JWT (`aud` = that URL, scope `pap:agent`). Callers get the read-only `researcher` role, and tool calls stay governed by sentinel.yaml.
+- **As a service** it is `apps/agent/main.py`, port 8003 in compose ([ADR 016](docs/adr/016-agent-service.md)). Tasks live in Postgres, any replica can continue a run whose process died, and finished runs go through the live scorer. Compose uses a free mock model. For real answers, put `ANTHROPIC_API_KEY`, `PAP_AGENT_MODEL=agent-research` and `PAP_ONLINE_JUDGE_MODEL=agent-research` in `.env`.
 - **Tool retrieval** (`PAP_TOOL_RETRIEVAL_RAGMCP`, off by default) offers the model only the top-k relevant tools once there are many.
 
 ## Run it
@@ -129,7 +130,8 @@ cp .env.example .env
 docker build -t pap-api:dev .
 scripts/compose_smoke.sh            # core + obs
 scripts/compose_smoke.sh --llmobs   # + Langfuse v4 (needs ~4 GB RAM free)
+scripts/keycloak_smoke.sh && scripts/agent_smoke.sh   # ingest a document, ask the agent about it
 ```
-API :8000, Grafana :3001, Prometheus :9090, Langfuse :3000 (all bound to 127.0.0.1).
+API :8000, agent :8003, Grafana :3001, Prometheus :9090, Langfuse :3000 (all bound to 127.0.0.1).
 
 Spec: [docs/SPEC.md](docs/SPEC.md) · Tasks: [docs/TASKS.md](docs/TASKS.md) · ADRs: [docs/adr](docs/adr)

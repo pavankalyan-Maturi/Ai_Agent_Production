@@ -13,7 +13,7 @@ from opentelemetry.trace import Tracer
 SCHEMA_URL = Schemas.V1_44_0.value
 TENANT = "pap.tenant_id"
 
-PROVIDERS = {"claude-": "anthropic", "scripted": "scripted"}
+PROVIDERS = {"claude-": "anthropic", "scripted": "scripted", "agent-": "anthropic", "mock": "mock"}
 
 
 def tracer() -> Tracer:
