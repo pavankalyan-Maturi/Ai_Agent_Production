@@ -154,6 +154,8 @@ resource "aws_ecr_repository" "agent" {
   }
 }
 
+# SSE-S3, not a customer key: the public issuer documents could not be read with KMS.
+#trivy:ignore:AVD-AWS-0132
 resource "aws_s3_bucket" "this" {
   bucket_prefix = "${local.name}-"
   force_destroy = true
