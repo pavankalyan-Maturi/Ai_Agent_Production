@@ -119,8 +119,9 @@ def test_evidence_reads_variables_when_the_transcript_holds_handles() -> None:
 
 
 def test_parse_supported() -> None:
-    assert parse_supported("Supported.") is True
-    assert parse_supported("UNSUPPORTED") is False
+    assert parse_supported("Not unsupported.\nVERDICT: SUPPORTED") is True
+    assert parse_supported("Reads as supported at first.\n**VERDICT:** UNSUPPORTED") is False
+    assert parse_supported("The evidence says SUPPORTED") is None  # cut off before the verdict
     assert parse_supported("maybe") is None
 
 
@@ -137,7 +138,7 @@ def test_sampling_is_stable_and_close_to_the_rate() -> None:
 
 def test_verdict_joins_the_run_trace_and_carries_no_text(otel: Any) -> None:
     tr, exp = otel
-    mon = QualityMonitor(ScriptedModel(lambda _m: Decision("UNSUPPORTED")), 1.0, tracer=tr)
+    mon = QualityMonitor(ScriptedModel(lambda _m: Decision("VERDICT: UNSUPPORTED")), 1.0, tracer=tr)
     observe(mon, tr, "r1", state(f"{PII} [d9]"))
     mon.close()
     spans = {s.name: s for s in exp.get_finished_spans()}
@@ -171,7 +172,7 @@ def test_a_slow_judge_drops_work_instead_of_blocking(otel: Any) -> None:
 
     def slow(_m: Any) -> Decision:
         gate.wait(5)
-        return Decision("SUPPORTED")
+        return Decision("VERDICT: SUPPORTED")
 
     mon = QualityMonitor(ScriptedModel(slow), 1.0, max_pending=2, tracer=tr)
     before = metric("pap_online_judge_skipped_total", reason="queue_full")
@@ -187,7 +188,7 @@ def test_daily_cap_stops_spend_and_resets_next_day(otel: Any) -> None:
     tr, _ = otel
     now = [0.0]
     judge = ScriptedModel(
-        lambda _m: Decision("SUPPORTED", input_tokens=1_000_000), name="claude-haiku-5-5"
+        lambda _m: Decision("VERDICT: SUPPORTED", input_tokens=1_000_000), name="claude-haiku-5-5"
     )
     mon = QualityMonitor(judge, 1.0, max_usd_per_day=0.05, tracer=tr, clock=lambda: now[0])
     observe(mon, tr, "r1", state()).result(timeout=5)  # costs $0.10
@@ -200,7 +201,7 @@ def test_daily_cap_stops_spend_and_resets_next_day(otel: Any) -> None:
 
 def test_runs_without_a_real_answer_are_not_judged(otel: Any) -> None:
     tr, _ = otel
-    judge = ScriptedModel(lambda _m: Decision("SUPPORTED"))
+    judge = ScriptedModel(lambda _m: Decision("VERDICT: SUPPORTED"))
     mon = QualityMonitor(judge, 1.0, tracer=tr)
     assert observe(mon, tr, "r1", state(status="degraded", stop_reason="max_usd")) is None
     assert observe(mon, tr, "r2", state(stop_reason="policy")) is None

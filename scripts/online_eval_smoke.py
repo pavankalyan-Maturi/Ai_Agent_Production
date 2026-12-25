@@ -53,9 +53,12 @@ def main() -> None:
     tr = trace.get_tracer("pap.agent")
 
     search = Tool(ToolSpec("search", "", {}), lambda _t, _a: f"[d1] the core is 300 C {CANARY}")
-    judge = ScriptedModel(
-        lambda m: Decision("SUPPORTED" if "[d1]\n</answer>" in m[1]["content"] else "UNSUPPORTED")
-    )
+
+    def verdict(m: list[Message]) -> Decision:
+        ok = "[d1]\n</answer>" in m[1]["content"]
+        return Decision("VERDICT: SUPPORTED" if ok else "VERDICT: UNSUPPORTED")
+
+    judge = ScriptedModel(verdict)  # type: ignore[arg-type]
     quality = QualityMonitor(judge, sample_rate=1.0, tracer=tr)
     for i in range(a.runs):
         graph = build_graph(agent(ANSWERS[i % len(ANSWERS)]), [search], tracer=tr)
