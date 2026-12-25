@@ -31,6 +31,10 @@ curl -fsS localhost:9090/api/v1/targets | grep -q '"job":"pap-api"' || fail "pro
 curl -fsS -u "admin:${GRAFANA_ADMIN_PASSWORD:-pap-dev-only}" localhost:3001/api/dashboards/uid/pap-api >/dev/null \
   || fail "grafana dashboard not provisioned"
 
+curl -fsS localhost:9090/api/v1/rules | grep -q PapAnswerQualityDrift || fail "quality alert rules not loaded"
+docker run --rm -v "$PWD/deploy/compose/prometheus:/r:ro" -w /r --entrypoint promtool prom/prometheus:v3.7.3 \
+  test rules quality_test.yml || fail "alert rule tests"
+
 # Phase 4: provider fallback (mock-flaky 503 -> mock) and streaming, through LiteLLM from the api.
 "${C[@]}" exec -T api python - <<'PY' || fail "litellm fallback/stream"
 import asyncio, os, httpx
@@ -62,5 +66,15 @@ if [ "$LLMOBS" = 1 ]; then
   done
   [ "$n" -gt 0 ] || fail "no observations reached Langfuse"
   echo "LANGFUSE_OBSERVATIONS_OK=1"
+  # ADR 015: scripted runs -> online scorer -> collector -> Langfuse -> failure clusters.
+  "${C[@]}" exec -T api python - --otlp http://otel-collector:4318 --runs 12 \
+    < scripts/online_eval_smoke.py || fail "online scorer"
+  for _ in $(seq 30); do
+    report=$(LANGFUSE_PUBLIC_KEY=pk-lf-pap-dev LANGFUSE_SECRET_KEY=sk-lf-pap-dev \
+      python3 -m evals.online.report --tenant smoke --hours 1 || true)
+    grep -q "12 runs, 8 flagged; judge: 8 of 12 unsupported" <<<"$report" && break; sleep 5
+  done
+  grep -q "12 runs, 8 flagged; judge: 8 of 12 unsupported" <<<"$report" || fail "online report: $report"
+  echo "$report"
 fi
 echo "SMOKE OK"

@@ -1,0 +1,43 @@
+# promtool test rules quality_test.yml
+rule_files: [rules/quality.yml]
+evaluation_interval: 5m
+tests:
+  - name: 40% unsupported over 200 judged runs raises a ticket
+    interval: 5m
+    input_series:
+      - {series: 'pap_online_judge_total{label="unsupported"}', values: "0+1x80"}
+      - {series: 'pap_online_judge_total{label="supported"}', values: "0+1.5x80"}
+    alert_rule_test:
+      - eval_time: 400m
+        alertname: PapAnswerQualityDrift
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations:
+              summary: "Unsupported answers are above baseline (24h lower bound 29.4%)"
+              runbook: "python -m evals.online.report --all-tenants --hours 24"
+  - name: 25% over 200 runs is above baseline but inside the noise
+    interval: 5m
+    input_series:
+      - {series: 'pap_online_judge_total{label="unsupported"}', values: "0+0.625x80"}
+      - {series: 'pap_online_judge_total{label="supported"}', values: "0+1.875x80"}
+    alert_rule_test:
+      - {eval_time: 400m, alertname: PapAnswerQualityDrift, exp_alerts: []}
+  - name: too few judged runs never alert
+    interval: 5m
+    input_series:
+      - {series: 'pap_online_judge_total{label="unsupported"}', values: "0+1x20"}
+      - {series: 'pap_online_judge_total{label="supported"}', values: "0+0x20"}
+    alert_rule_test:
+      - {eval_time: 100m, alertname: PapAnswerQualityDrift, exp_alerts: []}
+  - name: runs without verdicts raise the silent alert
+    interval: 5m
+    input_series:
+      - {series: 'pap_agent_runs_total{status="done"}', values: "0+5x100"}
+      - {series: 'pap_online_judge_total{label="supported"}', values: "0+0x100"}
+    alert_rule_test:
+      - eval_time: 400m
+        alertname: PapOnlineJudgeSilent
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations:
+              summary: "Agent runs are not being judged; see pap_online_judge_skipped_total"

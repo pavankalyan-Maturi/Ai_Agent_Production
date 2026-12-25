@@ -1,6 +1,23 @@
 # Handoff
 
-## Latest: input-to-output flows chapter + README rewrite, docs only (2026-11-30)
+## Latest: Phase 9, online evals (2026-12-25, PR #32, ADR 015)
+- Done: `agent/quality.py` scores each finished A2A run (free failure tags on all, a sampled Haiku
+  judge on a background thread with queue and daily USD caps). Verdicts are content-free spans under a
+  new `invoke_agent` root span plus Prometheus counters. Alert rules in
+  `deploy/compose/prometheus/rules/quality.yml` (promtool tests run in compose-smoke).
+  `python -m evals.online.report --tenant X` prints failure clusters from Langfuse.
+  `evals/online/calibrate.py` runs in eval-gate, report-only. `evals/online/drift.py` picks the rule.
+- Result: the judge without a gold answer reaches kappa 0.33, below the 0.6 bar. Trend alert only.
+- Open: (1) no deployed service runs the agent, so nothing scores real traffic yet; build one entrypoint
+  that passes `quality=QualityMonitor(...)` to `build_a2a_app` and scrape it. (2) `pip-audit` ignores
+  four orjson 3.13.0 advisories (PYSEC-2026-4403 to 4406, no fixed release on 2026-12-25; owner's
+  decision). Remove the ignores in security.yml once a fixed orjson is locked. (3) The Phase 6 gate compares
+  human labels with answers that may have been re-sampled; it should skip labels whose answer changed.
+  (4) Replace the 0.176 baseline after the first healthy weeks of traffic.
+- Next step: the agent service (P9.5), then the AgentCore comparison.
+- Versions: no new dependency, no pin changed.
+
+## Previous: input-to-output flows chapter + README rewrite, docs only (2026-11-30)
 - New `docs/master-reference/12-input-to-output-flows.md`: the 30-second "what does it do" answer,
   the "is it just assembled pieces?" answer, the data that was vectorized (SciFact 1,500 abstracts,
   HotpotQA 991 paragraphs, 40 injected docs, 163 synthetic tools; FiQA/MuSiQue in SPEC but unused),
@@ -16,7 +33,7 @@
   marked (synthesis).
 - Not yet added as a tab of the Claude Doc master reference; do that if the user wants both in sync.
 
-## Latest: testing and reference tabs, docs only (2026-11-30)
+## Previous: testing and reference tabs, docs only (2026-11-30)
 - New `docs/master-reference/10-testing-and-ci.md` and `11-reference-drawer.md`, also tabs 10
   "Testing and CI" and 11 "Reference drawer" of the Claude Doc
   https://claude.ai/artifact/Fdjy7gXbECCZ6V44tszgKz. README and Start here rows added.

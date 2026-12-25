@@ -478,3 +478,49 @@ Notes and what did not go to plan:
   entries, restore-drill race with PGO Job creation, IRSA annotation missing on PGO instance SAs.
 - AWS bill: $0.64 month-to-date as of 2026-11-29 (Billing console; EKS, EC2, ELB, VPC, S3, other;
   October $0.00), may lag up to ~24 h. Below the ~$2-4 pre-run estimate.
+
+## Phase 9: online evals (ADR 015)
+
+### Judge without a gold answer (eval-gate, PR #32, Haiku 5.5, HotpotQA first 100)
+Reference: the offline judge that sees the gold answer (kappa 0.827 vs human, Phase 6A). 97 runs
+with both verdicts, 22 wrong.
+
+| Signal | Flagged | Precision | Recall | Kappa [95% CI] |
+|---|---|---|---|---|
+| Judge says unsupported | 17 | 0.529 | 0.409 | 0.329 [0.102, 0.556] |
+| Any free tag | 2 | 1.0 | 0.091 | 0.134 [0.0, 0.329] |
+| Judge or any tag | 18 | 0.556 | 0.455 | 0.372 [0.135, 0.591] |
+
+- **Did not reach the bar.** Kappa 0.33 is below the 0.6 needed to act on single answers (ADR 012),
+  so the alert is a ticket on the trend only.
+- First version, one-word reply: 0 of 100 flagged, 21 without a verdict. Two sentences of reasoning
+  before the verdict fixed that: 17 flagged, 3 without a verdict. One prompt change, made after
+  seeing this set, so expect slightly worse on new data. No further tuning on these 100.
+- Most misses are answers the evidence does support but the gold does not. A judge without the gold
+  answer cannot see those.
+- Cost $0.000252 per judged run (list price), so 10% sampling adds about $0.025 per 1,000 runs.
+- Human labels: only 22 of the 100 new answers equal the labelled ones, and all 22 are correct, so
+  precision and recall against a human are NOT MEASURED.
+- Side finding: the response cache had expired, so the agent gave new answers and the Phase 6 gate
+  compared the offline judge with labels of the old ones. Its kappa fell from 0.827 to 0.652, close
+  to the 0.6 at which judge_correct stops being enforced. Not fixed here.
+
+### Drift rule (`python -m evals.online.drift`, 2,000 simulated streams, window 200 judged runs)
+Healthy flag rate 0.176. "Doubling" means wrong answers go from 23% to 45%, which this judge reports
+as 0.176 to 0.244.
+
+| Rule | P(false alarm in 1,000 healthy runs) | Judged runs to detect a doubling, p50 / p90 |
+|---|---|---|
+| rate > baseline + 0.10 | 0.155 | 415 / not detected |
+| Wilson bound z=1.96 ("95%") | 0.499 | 132 / 252 |
+| Wilson bound z=2.58 | 0.205 | 171 / 367 |
+| **Wilson bound z=3.29 (shipped)** | **0.042** | **256 / 663** |
+
+A perfect judge with the shipped rule would need 83 / 117.
+
+### Overhead and end to end
+- Added to the request path: p50 0.12 ms, p99 0.21 ms unsampled and 0.28 ms sampled (5,000 calls,
+  8 tool results of 3 kB, local, judge replaced by a 500 ms sleep on the background thread).
+- compose-smoke with Langfuse: 12 scripted runs gave 12 verdicts, 0 spans containing the canary
+  text, and the expected 2 clusters read back from Langfuse.
+- Live traffic: NOT MEASURED. No deployed service runs the agent yet.

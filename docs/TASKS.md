@@ -60,3 +60,7 @@ Acceptance: DLQ test, filtered-recall test, ablation row per config with CI link
 - P8.1 terraform (EKS, 1 AZ) + k3s-on-EC2 alternative; terraform validate + tflint in CI [DONE, PR; not applied]
 - P8.2 Helm, Argo CD app, KEDA scaler, Chaos Mesh experiment, pgBackRest restore drill runbook [DONE, PR: docs/runbooks/aws-burst.md]
 - P8.3 destroy script + bill check [DONE, PR]; human runs; evidence committed [OPEN, human, needs AWS budget]
+
+## Phase 9: Online evals  [CHECKPOINT: alert threshold + judge quality review]
+- P9.1 online scorer (free tags, sampled judge, caps), P9.2 drift + silent-judge alerts, P9.3 failure clusters from Langfuse, P9.4 calibration + simulation [DONE, PR #32, ADR 015]
+- P9.5 run the agent as a service so the scorer sees real traffic [OPEN]
